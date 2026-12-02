@@ -168,10 +168,23 @@ def _link_section(nb: NoteBuilder, link: Link, i: int) -> None:
     nb.paragraphs(body, f"link:{link.url}/text")
 
 
-def facet_line(nb: NoteBuilder, hubs: list[Hub], creator: str = "", other_topics: list[str] | None = None) -> None:
+def facet_line(
+    nb: NoteBuilder,
+    hubs: list[Hub],
+    creator: str = "",
+    other_topics: list[str] | None = None,
+    native_kinds: list[str] | None = None,
+) -> None:
     """ "Book · by Nick Bostrom · AI · Future": kinds (bold), creator, places, topics —
-    each kind/place/topic links to its hub note."""
-    parts: list[tuple[str, Hub | None]] = [(h.short or h.label, h) for h in hubs if h.group == "Kinds"]
+    each kind/place/topic links to its hub note. ``native_kinds`` (Fortress, which has
+    kinds of its own) are written bold without a hub link."""
+    parts: list[tuple[str, Hub | None]]
+    if native_kinds is not None:
+        parts = [(k, None) for k in native_kinds]
+        hubs = [h for h in hubs if h.group != "Kinds"]
+    else:
+        parts = [(h.short or h.label, h) for h in hubs if h.group == "Kinds"]
+    n_kinds = len(parts)
     if creator:
         parts.append((f"by {creator}", None))
     parts += [(h.short or h.label, h) for h in hubs if h.group != "Kinds"]
@@ -186,21 +199,19 @@ def facet_line(nb: NoteBuilder, hubs: list[Hub], creator: str = "", other_topics
         text += label
         if h is not None:
             marks.append(note_link(start, len(text), h.guid, h.label, h.key))
-            if h.group == "Kinds":
-                marks.append({"start": start, "end": len(text), "type": "bold"})
+        if i < n_kinds:
+            marks.append({"start": start, "end": len(text), "type": "bold"})
     nb.text("paragraph", text, "facets", marks=marks)
 
 
 def build_hub(hub: Hub, bms: list[Bookmark], titles: dict[str, str], folders: dict[str, str]) -> list[dict]:
     """A hub note: every bookmark with this kind/topic, newest first, linked."""
     nb = NoteBuilder(hub.key)
-    what = "kind" if hub.group == "Kinds" else "topic"
-    nb.text(
-        "paragraph",
-        f"{len(bms)} bookmark{'s' if len(bms) != 1 else ''} with the {what} {hub.label}, newest first.",
-        "intro",
-        marks=[],
+    n = f"{len(bms)} bookmark{'s' if len(bms) != 1 else ''}"
+    intro = {"Kinds": f"{n}: {hub.label.lower()}", "Places": f"{n} in or about {hub.label}"}.get(
+        hub.group, f"{n} about {hub.label}"
     )
+    nb.text("paragraph", intro + ", newest first.", "intro", marks=[])
     for b in sorted(bms, key=lambda b: b.post.created_at, reverse=True):
         title = titles[b.id]
         tail = f" — @{b.post.handle}" + (f" · {folders[b.id]}" if folders.get(b.id) else "")
@@ -215,11 +226,15 @@ def build_hub(hub: Hub, bms: list[Bookmark], titles: dict[str, str], folders: di
 
 
 def build_note(
-    bm: Bookmark, hubs: list[Hub] | None = None, creator: str = "", other_topics: list[str] | None = None
+    bm: Bookmark,
+    hubs: list[Hub] | None = None,
+    creator: str = "",
+    other_topics: list[str] | None = None,
+    native_kinds: list[str] | None = None,
 ) -> list[dict]:
     """Blocks for ``bm``. (No "Related" section: Fortress shows related notes itself.)"""
     nb = NoteBuilder(bm.id)
-    facet_line(nb, hubs or [], creator, other_topics)
+    facet_line(nb, hubs or [], creator, other_topics, native_kinds)
     d = bm.digest
     if d and d.summary:
         nb.text("paragraph", d.summary, "summary", marks=[])

@@ -258,11 +258,19 @@ def test_facets_hubs_overrides_and_export(tmp_path: Path):
     with zipfile.ZipFile(tmp_path / "x.zip") as z:
         m = json.loads(z.read("manifest.json"))
     index = m["notebooks"][0]["children"][-1]
-    assert index["name"] == "Index" and [c["name"] for c in index["children"]] == ["By kind", "By place", "By topic"]
-    books = next(p for p in index["children"][0]["pages"] if p["title"] == "Books")
-    linked = {mk["onenote"]["page_id"] for b in books["items"][0]["blocks"] for mk in b.get("marks", []) if mk["type"] == "link"}
-    assert linked == {page_guid("1"), page_guid("2")}
+    # Kinds are Fortress's own: pages carry them, and only places and topics get hubs.
+    assert index["name"] == "Index" and [c["name"] for c in index["children"]] == ["By place", "By topic"]
+    pages = {p["title"]: p for c in m["notebooks"][0]["children"][:-1] for p in c["pages"]}
+    assert pages["Superintelligence"]["kinds"] == ["Book"] and pages["GEB"]["kinds"] == ["Book", "Gift Idea"]
+    assert "kinds" not in pages["A joke"]  # "Post" is the default, not a kind
+    fortress_line = pages["Superintelligence"]["items"][0]["blocks"][0]
+    assert fortress_line["text"] == "Book · by Nick Bostrom · AI · Future"
+    assert [mk["type"] for mk in fortress_line["marks"]] == ["bold"]  # named, not linked to a hub
+    bcn = next(p for p in index["children"][0]["pages"] if p["title"] == "Barcelona, Spain")
+    linked = {mk["onenote"]["page_id"] for b in bcn["items"][0]["blocks"] for mk in b.get("marks", []) if mk["type"] == "link"}
+    assert linked == {page_guid("3"), page_guid("4")}
     write_markdown(corpus, store, tmp_path / "vault")
     md = (tmp_path / "vault" / "Travel" / "Sagrada Familia.md").read_text()
     assert '"kind/place-to-visit"' in md and '"place/barcelona-spain"' in md and "[[Barcelona, Spain]]" in md
     assert (tmp_path / "vault" / "Index" / "By place" / "Barcelona, Spain.md").exists()
+    assert (tmp_path / "vault" / "Index" / "By kind" / "Books.md").exists()  # the vault keeps kind hubs

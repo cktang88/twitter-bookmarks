@@ -40,12 +40,18 @@ folder, and "restaurants in Kyoto"):
 - **Topics** — 1-4 per note, cross-cutting, one name per subject across the collection
   ("ML" and "Machine Learning" become one).
 
-Fortress has no tags (by design), so these are **hub notes** in an *Index* folder —
-*By kind* (Books, Restaurants…), *By place* (Barcelona, Spain…), *By topic* (AI, Future…) —
-each listing its bookmarks, and every note starts with a line linking its hubs:
-**Book** · by Nick Bostrom · AI · Future. In Fortress the hubs show up in each note's
-backlinks and in search; in the vault they are also front-matter tags (`kind/book`,
-`place/barcelona-spain`, `topic/ai`); in `index.html` they are filters.
+In Fortress, **kinds are native**: every note carries its kinds, the sidebar lists
+them (all your Books, whatever their folder), each note's Kind menu edits them, and
+`kind:book` in search filters by them. Places and topics become **hub notes** in an
+*Index* folder — *By place* (Barcelona, Spain…), *By topic* (AI, Future…) — each
+listing its bookmarks, and every note starts with a line naming its facets:
+**Book** · by Nick Bostrom · AI · Future (places and topics link to their hubs, which
+then show up in the note's backlinks). A kind you change in Fortress stays yours:
+re-imports only update kinds still as the last import set them.
+
+In the Markdown vault, facets are front-matter tags (`kind/book`,
+`place/barcelona-spain`, `topic/ai`) plus hub notes for kinds too; in `index.html`
+they are filters.
 
 **Your corrections win.** Kinds, places and topics are automatic, but you can fix or add
 any of them (custom kinds too: "Gift Idea", "Wine"):

@@ -64,12 +64,22 @@ class Corpus:
         }
         self.md_paths: dict[str, str] = {}  # set by write_markdown: id -> path relative to the vault
 
-    def _note(self, b: Bookmark) -> list[dict]:
+    def _note(self, b: Bookmark, native_kinds: bool = False) -> list[dict]:
         f = self.facets
         hubs = f.hubs_of(b.id)
         with_hub = {h.label for h in hubs}
         rare = [t for t in f.topics.get(b.id, []) if t not in with_hub]
-        return build_note(b, hubs, f.creator.get(b.id, ""), rare)
+        kinds = self.kinds(b.id) if native_kinds else None
+        return build_note(b, hubs, f.creator.get(b.id, ""), rare, kinds)
+
+    def kinds(self, bookmark_id: str) -> list[str]:
+        """The bookmark's kinds, without the default "Post"."""
+        return [k for k in self.facets.kinds.get(bookmark_id, []) if k != "Post"]
+
+    def fortress_note(self, bookmark_id: str) -> list[dict]:
+        """The note as Fortress gets it: kinds are Fortress's own (sidebar, Kind menu,
+        ``kind:`` search), so the note names them without linking kind hubs."""
+        return self._note(self.by_id[bookmark_id], native_kinds=True)
 
     def ordered(self, members: list[str]) -> list[Bookmark]:
         bms = [self.by_id[m] for m in members if m in self.by_id]
@@ -79,7 +89,7 @@ class Corpus:
 # --- Fortress manifest --------------------------------------------------------------------
 
 
-def _page(bm: Bookmark, blocks: list[dict], title: str, order: int, path: list[str]) -> dict:
+def _page(bm: Bookmark, blocks: list[dict], title: str, order: int, path: list[str], kinds: list[str]) -> dict:
     guid = page_guid(bm.id)
     created = bm.post.created_at or _now()
     return {
@@ -114,6 +124,8 @@ def _page(bm: Bookmark, blocks: list[dict], title: str, order: int, path: list[s
         "layout": [{"kind": "item", "item": "i0"}],
         "stats": {"blocks": len(blocks), "text_chars": _blocks_text(blocks)},
         "x_bookmark": {"id": bm.id, "handle": bm.post.handle, "url": bm.post.url},
+        # Fortress note kinds (an optional manifest page field: fortress-onenote SCHEMA.md).
+        **({"kinds": kinds} if kinds else {}),
     }
 
 
@@ -155,10 +167,11 @@ def _hub_page(hub: Hub, blocks: list[dict], order: int, path: list[str], corpus:
 
 
 def _index_group(corpus: Corpus, path: list[str]) -> dict | None:
-    """The "Index" folder: hub notes "By kind" (Books, Restaurants…), "By place" (Kyoto, Japan…), "By topic" (AI…)."""
+    """The "Index" folder: hub notes "By place" (Kyoto, Japan…) and "By topic" (AI…).
+    Kinds need no hubs in Fortress: they are its own (Kinds in the sidebar)."""
     here = [*path, "Index"]
     sections = []
-    for group, name in (("Kinds", "By kind"), ("Places", "By place"), ("Topics", "By topic")):
+    for group, name in (("Places", "By place"), ("Topics", "By topic")):
         hubs = sorted((h for h in corpus.facets.hubs.values() if h.group == group), key=lambda h: (-len(h.members), h.label))
         if not hubs:
             continue
@@ -202,10 +215,10 @@ def write_fortress(corpus: Corpus, store: Store, out: Path, notebook_name: str) 
             sections += 1
             pages = []
             for order, bm in enumerate(corpus.ordered(node.members)):
-                blocks = corpus.notes[bm.id]
+                blocks = corpus.fortress_note(bm.id)
                 for a in _assets_in(blocks):
                     assets.setdefault(a, {})
-                pages.append(_page(bm, blocks, corpus.titles[bm.id], order, here))
+                pages.append(_page(bm, blocks, corpus.titles[bm.id], order, here, corpus.kinds(bm.id)))
             pages_total += len(pages)
             return {
                 "kind": "section",

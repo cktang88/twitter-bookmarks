@@ -149,7 +149,7 @@ class Fortress:
         def rec(n):
             if n["kind"] == "folder":
                 return {"name": n["name"], "children": [rec(c) for c in n.get("children", [])]}
-            return {"doc": n["id"], "title": n["title"]}
+            return {"doc": n["id"], "title": n["title"], "kinds": n.get("kinds")}
 
         return [rec(i) for i in self.http.get("/api/navigation").json()["items"]]
 
@@ -313,13 +313,27 @@ def main() -> int:
             docs = list(flat_docs(nav))
             check(len(docs) == total, "every note is in the folder tree")
             index = [(p, d) for p, d in docs if "Index" in p]
-            check(
-                {p[-1] for p, _ in index} == {"By kind", "By place", "By topic"} and any(d["title"] == "Books" for _, d in index),
-                "Index › By kind / By place / By topic hubs in Fortress",
-            )
-            books_doc = next(d["doc"] for _, d in index if d["title"] == "Books")
-            books_md = fortress.http.get(f"/api/block-documents/{books_doc}/markdown").text
-            check("Superintelligence" in books_md and "[[" in books_md, "the Books hub links its notes")
+            check({p[-1] for p, _ in index} == {"By place", "By topic"}, "Index › By place / By topic hubs in Fortress")
+            bcn = next(d["doc"] for _, d in index if "barcelona" in d["title"].lower())
+            bcn_md = fortress.http.get(f"/api/block-documents/{bcn}/markdown").text
+            check("Sagrada" in bcn_md and "[[" in bcn_md, "the Barcelona hub links its notes")
+            # Kinds are Fortress's own: every note has its kinds, the sidebar counts them,
+            # and kind: search lists them.
+            kinds_api = fortress.http.get("/api/kinds")
+            if kinds_api.status_code == 404:
+                print("     (this Fortress has no native kinds: skipping those checks)")
+            else:
+                counts = {k["kind"]: k["count"] for k in kinds_api.json()["kinds"]}
+                books = {d["title"] for _, d in docs if "Book" in (d.get("kinds") or [])}
+                check(counts.get("Book", 0) >= 2 and any("Superintelligence" in t for t in books), f"Fortress kinds: {counts}")
+                found = fortress.http.get("/api/unified-search", params={"q": "kind:book"}).json()
+                check({r["document_title"] for r in found} == books, "kind:book in Fortress search lists the books")
+                gift = fortress.http.get("/api/unified-search", params={"q": 'kind:"gift idea"'}).json()
+                check(
+                    [r["document_title"] for r in gift] == [d["title"] for _, d in docs if "Gift Idea" in (d.get("kinds") or [])]
+                    and len(gift) == 1,
+                    "a custom kind from tags.toml is a Fortress kind too",
+                )
             check(
                 {p[-1] for p, _ in docs if len(p) > 1 and "Index" not in p} == {leaf["name"] for leaf in leaves},
                 "Fortress folders match the grouping",

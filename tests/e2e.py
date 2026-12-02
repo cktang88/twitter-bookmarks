@@ -1,0 +1,307 @@
+"""End-to-end run on the fixture, for real except for X itself.
+
+    uv run python tests/e2e.py [--fortress PATH/TO/fortress-notes] [--keep DIR]
+
+Fetching links, the LLM (OpenRouter; needs OPENROUTER_API_KEY), ColBERT
+encoding, clustering and both exports all run for real. With ``--fortress``,
+a Fortress Notes backend is started on a scratch notes folder and the export is
+imported through its HTTP API, re-imported unchanged, then imported again after
+new bookmarks arrive — checking that notes are refreshed in place.
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import http.server
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests" / "fixtures"
+
+
+def check(cond: bool, what: str) -> None:
+    print(("  ✓ " if cond else "  ✗ ") + what)
+    if not cond:
+        raise SystemExit(f"FAILED: {what}")
+
+
+def serve_images() -> http.server.ThreadingHTTPServer:
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(FIXTURES / "img"))
+    handler.log_message = lambda *a, **k: None  # type: ignore[assignment]
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 8765), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def run_pipeline(work: Path, fixture: Path, **kw):
+    os.environ.update(TBM_FIXTURE=str(fixture), TBM_CACHE_DIR=str(work / "cache"), TBM_OUT_DIR=str(work / "out"))
+    from tbm.config import Settings
+    from tbm.pipeline import run_all
+
+    return run_all(Settings.load(), **kw)
+
+
+def extra_fixture(work: Path) -> Path:
+    """The fixture plus two new bookmarks (newest first)."""
+    data = json.loads((FIXTURES / "bookmarks.json").read_text())
+    template = data["bookmarks"][0]
+
+    def new(i, handle, name, text, url):
+        t = json.loads(json.dumps(template))
+        t.update(
+            id=str(1869999999999990000 + i),
+            text=text,
+            urls=[url],
+            conversationId=str(1869999999999990000 + i),
+            author={"id": str(900 + i), "name": name, "screenName": handle},
+            createdAt="Mon Nov 30 10:00:00 +0000 2026",
+        )
+        return t
+
+    data["bookmarks"] = [
+        new(
+            1,
+            "jonhoo",
+            "Jon Gjengset",
+            "Ownership and borrowing in Rust, the chapter everyone should reread https://t.co/z1",
+            "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+        ),
+        new(
+            2,
+            "kenji",
+            "J. Kenji López-Alt",
+            "Why you should salt your steak at least 40 minutes ahead (or right before) https://t.co/z2",
+            "https://en.wikipedia.org/wiki/Dry_brining",
+        ),
+        *data["bookmarks"],
+    ]
+    path = work / "bookmarks-more.json"
+    path.write_text(json.dumps(data))
+    return path
+
+
+class Fortress:
+    def __init__(self, repo: Path, notes: Path):
+        self.port = free_port()
+        self.url = f"http://127.0.0.1:{self.port}"
+        backend = repo / "backend"
+        env = {
+            **os.environ,
+            "NOTES_DIR": str(notes),
+            "WELCOME_NOTE": "false",
+            "AUTO_BACKUP_ENABLED": "false",
+            "EMBEDDINGS_ENABLED": os.environ.get("E2E_FORTRESS_EMBEDDINGS", "true"),
+        }
+        self.log = open(notes.parent / "fortress.log", "w")
+        self.proc = subprocess.Popen(
+            [str(backend / ".venv" / "bin" / "uvicorn"), "app.main:app", "--host", "127.0.0.1", "--port", str(self.port)],
+            cwd=backend,
+            env=env,
+            stdout=self.log,
+            stderr=subprocess.STDOUT,
+        )
+        self.http = httpx.Client(base_url=self.url, timeout=60)
+        for _ in range(120):
+            try:
+                if self.http.get("/api/health").status_code == 200:
+                    return
+            except httpx.HTTPError:
+                pass
+            time.sleep(0.5)
+        raise SystemExit("Fortress backend did not start (see fortress.log)")
+
+    def import_zip(self, path: Path) -> dict:
+        with path.open("rb") as f:
+            job = self.http.post("/api/import/onenote", files={"file": (path.name, f, "application/zip")}).json()
+        for _ in range(240):
+            rec = self.http.get(f"/api/import/onenote/{job['job_id']}").json()
+            if rec["status"] in ("done", "failed", "cancelled"):
+                if rec["status"] != "done":
+                    raise SystemExit(f"import {rec['status']}: {rec.get('error')}")
+                return rec["result"]
+            time.sleep(0.5)
+        raise SystemExit("import timed out")
+
+    def tree(self) -> dict:
+        def rec(n):
+            if n["kind"] == "folder":
+                return {"name": n["name"], "children": [rec(c) for c in n.get("children", [])]}
+            return {"doc": n["id"], "title": n["title"]}
+
+        return [rec(i) for i in self.http.get("/api/navigation").json()["items"]]
+
+    def search(self, q: str) -> list[dict]:
+        r = self.http.get("/api/unified-search", params={"q": q})
+        r.raise_for_status()
+        data = r.json()
+        return data.get("results", data) if isinstance(data, dict) else data
+
+    def close(self) -> None:
+        self.proc.terminate()
+        self.proc.wait(10)
+        self.log.close()
+
+
+def flat_docs(nodes, path=()):
+    for n in nodes:
+        if "doc" in n:
+            yield path, n
+        else:
+            yield from flat_docs(n["children"], (*path, n["name"]))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fortress", type=Path, help="path to a fortress-notes checkout (backend set up with uv sync)")
+    ap.add_argument("--keep", type=Path, help="work in this directory and keep it")
+    args = ap.parse_args()
+    if not os.environ.get("OPENROUTER_API_KEY"):
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT / ".env")
+    work = args.keep or Path(tempfile.mkdtemp(prefix="tbm-e2e-"))
+    if work.exists() and args.keep:
+        shutil.rmtree(work)
+    work.mkdir(parents=True, exist_ok=True)
+    srv = serve_images()
+    from tbm.store import Store
+
+    t0 = time.time()
+    print("== 1. full run on the fixture")
+    out = run_pipeline(work, FIXTURES / "bookmarks.json")
+    store = Store(work / "cache")
+    bms = {b.id: b for b in store.all()}
+    n = len(json.loads((FIXTURES / "bookmarks.json").read_text())["bookmarks"])
+    check(len(bms) == n, f"{n} bookmarks archived")
+    check(all(b.enriched and b.digest for b in bms.values()), "every bookmark enriched and summarized")
+    threads = [b for b in bms.values() if len(b.thread) > 1]
+    check(len(threads) == 3, "3 threads unrolled (start, middle, reply-to-self)")
+    check(any(b.context and b.post.handle == "jonhoo" for b in bms.values()), "reply to another author keeps context")
+    check(any(b.post.quoted and b.post.quoted.quoted for b in bms.values()), "nested quote resolved")
+    check(any(b.linked_posts for b in bms.values()), "post linked by URL resolved")
+    check(any(b.post.article_text for b in bms.values()), "X Article text kept")
+    check(any(link.kind == "pdf" and len(link.text) > 1000 for b in bms.values() for link in b.links), "PDF text extracted")
+    check(
+        sum(1 for b in bms.values() for p in b.all_posts() for m in p.media if m.asset or m.poster_asset) >= 6,
+        "pictures downloaded",
+    )
+    tree = store.read_json("tree.json")["tree"]
+    leaves = []
+
+    def walk(node):
+        if "members" in node:
+            leaves.append(node)
+        for c in node.get("children", []):
+            walk(c)
+
+    walk(tree)
+    check(len(leaves) >= 4 and all(node["name"] for node in leaves), f"{len(leaves)} named folders")
+    zip_path = Path(out["fortress"]["path"])
+    check(zip_path.exists() and out["fortress"]["pages"] == n, "Fortress import file written")
+    check(len(list((work / "out" / "vault").rglob("*.md"))) == n, "Markdown vault written")
+
+    print("== 2. second run: nothing new, nothing redone")
+    digests = {b.id: b.digest.model_dump() for b in bms.values()}
+    before = json.dumps(tree, sort_keys=True)
+    run_pipeline(work, FIXTURES / "bookmarks.json")
+    after = {b.id: b.digest.model_dump() for b in store.all()}
+    check(after == digests, "no bookmark summarized again")
+    check(json.dumps(store.read_json("tree.json")["tree"], sort_keys=True) == before, "folders unchanged")
+
+    fortress = None
+    try:
+        if args.fortress:
+            print("== 3. import into Fortress Notes")
+            notes = work / "fortress-notes"
+            notes.mkdir()
+            fortress = Fortress(args.fortress.resolve(), notes)
+            first_zip = work / "first.zip"
+            shutil.copyfile(zip_path, first_zip)
+            res = fortress.import_zip(first_zip)
+            nb = res["notebooks"][0]
+            check(
+                nb["pages_created"] == n and not nb["warnings"] and not nb["failed_sections"], f"{n} notes created, no warnings"
+            )
+            check(not nb["low_coverage_pages"], "all text imported (coverage check)")
+            check(
+                res["links"]["rewritten"] > 0 and not res["links"]["unresolved"],
+                f"{res['links']['rewritten']} related-note links resolved",
+            )
+            nav = fortress.tree()
+            docs = list(flat_docs(nav))
+            check(len(docs) == n, "every note is in the folder tree")
+            check(
+                {p[1] for p, _ in docs if len(p) > 1} == {leaf["name"] for leaf in leaves},
+                "Fortress folders match the clustering",
+            )
+            md = fortress.http.get(f"/api/block-documents/{docs[0][1]['doc']}/markdown").text
+            check("source: https://x.com/" in md and "## Related" in md, "note has its source URL and related links")
+
+            res = fortress.import_zip(first_zip)
+            check(res["notebooks"][0]["pages_unchanged"] == n, "re-import of the same export changes nothing")
+
+            print("== 4. new bookmarks arrive")
+            more = extra_fixture(work)
+            out2 = run_pipeline(work, more)
+            tree2 = store.read_json("tree.json")["tree"]
+            folder_of = {}
+
+            def walk2(node):
+                for m in node.get("members", []):
+                    folder_of[m] = node["name"]
+                for c in node.get("children", []):
+                    walk2(c)
+
+            walk2(tree2)
+            rust = folder_of["1869999999999990001"]
+            cook = folder_of["1869999999999990002"]
+            rust_peer = next(b.id for b in bms.values() if "Tokio" in b.digest.title)
+            cook_peer = next(b.id for b in bms.values() if "Maillard" in b.digest.title)
+            check(rust == folder_of[rust_peer], f"new Rust bookmark filed under '{rust}'")
+            check(cook == folder_of[cook_peer], f"new cooking bookmark filed under '{cook}'")
+            res = fortress.import_zip(Path(out2["fortress"]["path"]))
+            nb = res["notebooks"][0]
+            check(nb["pages_created"] == 2, "2 new notes created")
+            check(nb["pages_created"] + nb["pages_updated"] + nb["pages_unchanged"] == n + 2, "the rest refreshed in place")
+
+            if os.environ.get("E2E_FORTRESS_EMBEDDINGS", "true") == "true":
+                print("== 5. Fortress search finds bookmark content (incl. text read from a screenshot)")
+                hit = None
+                for _ in range(120):
+                    try:
+                        results = fortress.search("Postgres 18 VACUUM 2.9x faster dead tuples")
+                        hit = next((r for r in results if "VACUUM" in json.dumps(r)), None)
+                    except httpx.HTTPError:
+                        pass
+                    if hit:
+                        break
+                    time.sleep(2)
+                check(hit is not None, "search finds the VACUUM screenshot note")
+    finally:
+        if fortress:
+            fortress.close()
+        srv.shutdown()
+    print(f"\nAll checks passed in {time.time() - t0:.0f}s. Work dir: {work}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

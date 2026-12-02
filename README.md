@@ -1,86 +1,81 @@
 # twitter-bookmarks
 
-Pull your X bookmarks, follow the links, summarize each one with an LLM, cluster them with a local embedding model, and emit a hierarchical Obsidian-style markdown vault. Tweets that were successfully turned into notes get un-bookmarked from your account at the end.
-
-Two stages, both **idempotent** — rerunning either one picks up where it left off.
-
-## Architecture
-
-```
-fetch.py   →  .cache/bookmarks/<id>.json   (raw tweet + quoted chain + classification + articles + media)
-organize.py →  notes/<Primary>/<Sub>/*.md  (summary + clustering + wikilinks)  +  X un-bookmark
-```
-
-Per-bookmark pipeline in `fetch.py` (each step idempotent, resumable):
-
-1. **Quote-tweet chain** — resolve `quotedTweet` stub → full payload, recurse into nested quotes (depth-bounded, cycle-guarded). Each quoted node gets its own photo + article enrichment.
-2. **Thread classification** — heuristics + LLM fallback; threads are skipped.
-3. **Photo downloads** — top-level media.
-4. **Article extraction** — external links only (twitter.com / x.com URLs captured structurally via step 1).
-
-Modules: `tcli.py` (twitter-cli wrapper), `quotes.py` (recursive resolver), `state.py` (persisted dataclasses), `extract.py` (trafilatura), `media.py` (photo downloads), `llm.py` (OpenRouter), `render.py` (Obsidian vault).
-
-- **Scraping / unbookmarking** — delegated to [`twitter-cli`](https://github.com/public-clis/twitter-cli), which logs in via your browser cookies. No X developer portal, no OAuth, no API keys.
-- **Thread detection** — cheap heuristics first, then `gpt-5.4-nano` for the ambiguous ones. Threads are skipped (not rendered, not un-bookmarked).
-- **Quote tweets** — the bookmarks endpoint only returns a shallow stub (id, text, author) for quoted tweets, so each one is re-fetched via `twitter tweet <id>` to get its media, urls, and any nested `quotedTweet`. Recursion is bounded (depth 3) and cycle-guarded; every node gets the same photo-download + article-extraction treatment as the top-level bookmark, so summaries see the full chain.
-- **Article extraction** — `trafilatura` with precision mode, falling back to recall mode for short articles (Mastodon posts, changelogs, GitHub issues).
-- **Media** — photos are downloaded and embedded in the note; videos/GIFs kept as links.
-- **Summarization** — `gpt-5.4-mini` per bookmark.
-- **Hierarchy** — `BAAI/bge-small-en-v1.5` embeddings via [`fastembed`](https://github.com/qdrant/fastembed) (ONNX, no GPU), two-level agglomerative clustering on cosine distance, then `gpt-5.4-nano` to label the clusters. No more "Machine Learning" vs "ML" vs "AI/ML" folder duplication.
-
-## Setup
-
-1. **Install deps (uses [uv](https://docs.astral.sh/uv/)):**
-   ```bash
-   uv sync
-   ```
-   This pulls in `twitter-cli` too — no separate global install needed. It reads cookies directly from Chrome/Arc/Firefox/Edge/Brave, so just make sure you're logged in to x.com in a supported browser. See [twitter-cli troubleshooting](https://github.com/public-clis/twitter-cli#troubleshooting) for macOS Keychain quirks.
-
-2. **OpenRouter key** — <https://openrouter.ai/keys>.
-
-3. **Config:**
-   ```bash
-   cp .env.example .env
-   # fill in OPENROUTER_API_KEY
-   ```
-
-## Run
+Turn your X bookmarks into an organized, searchable notebook — one note per bookmark,
+filed into folders that come from the content itself — and import it into
+[Fortress Notes](https://github.com/cktang88/fortress-notes) (or open it as an Obsidian vault).
 
 ```bash
-# Stage 1: fetch + classify + enrich (safe to interrupt / re-run)
-uv run python fetch.py
-
-# Stage 2: summarize + embed + cluster + render + unbookmark
-uv run python organize.py
+uv sync
+cp .env.example .env          # add OPENROUTER_API_KEY
+uv run tbm run                # fetch → enrich → summarize → organize → export
 ```
 
-Output:
+Then in Fortress: **File › Import › From OneNote… › Import a file** and drop
+`out/x-bookmarks.fortress.zip`. (It's Fortress's manifest format, the one its OneNote
+importer reads; Fortress labels the notes as an import from that path.)
 
-- `notes/index.md` — hierarchical TOC
-- `notes/<Primary>/<Sub>/<slug>.md` — one note per bookmark with TL;DR, key points, tags, linked article excerpts, embedded photos, video links, and `[[wikilinks]]` to related notes
-- `notes/attachments/<tweet_id>/…` — downloaded photos
-- `.cache/bookmarks/<id>.json` — persistent per-bookmark state (source of truth)
-- `.cache/raw_bookmarks.json` — safety dump of the raw twitter-cli response, refreshed every fetch
-- `.cache/media/<id>/…` — downloaded photos (source)
+## What a note contains
 
-## Tuning
+- A specific **title**, a short **summary** and **key points** (Claude Haiku 5.5 via
+  OpenRouter, which also reads attached pictures — screenshot-only posts get real summaries).
+- The **post**, or the whole **thread** if it was one — unrolled, with the bookmarked post
+  marked; if it was a reply, the posts it replies to; **quoted posts** (nested quotes too)
+  and **posts linked by URL**; **X Articles** in full.
+- **Pictures** (and video posters) stored in the note; Fortress OCRs them, so search finds
+  the text in screenshots.
+- The **readable text of every linked page** (web pages, PDFs), kept because links rot.
+- **Related notes** as real note links.
+- The post's date as the note's date, and its URL as the note's source.
 
-Edit `.env`:
+## How it works
 
-- `OPENROUTER_SUMMARY_MODEL` / `OPENROUTER_NANO_MODEL` — swap models
-- `EMBEDDING_MODEL` — any [fastembed-supported](https://qdrant.github.io/fastembed/examples/Supported_Models/) model, e.g. `nomic-ai/nomic-embed-text-v1.5`, `BAAI/bge-base-en-v1.5`
-- `CLUSTER_PRIMARY_THRESHOLD` / `CLUSTER_SUB_THRESHOLD` — lower = more folders, tighter groups
-- `MAX_BOOKMARKS` — cap for the twitter-cli fetch (default 800; X returns the most recent 800 anyway)
-- Quote-tweet recursion depth is hard-coded to 3 in `quotes.MAX_DEPTH` — edit there if you want deeper chains (each extra level costs 1 `twitter tweet` call + N article fetches per bookmark)
-- `UNBOOKMARK_AFTER_RENDER=0` — keep your X bookmarks in place
+| Stage | What happens |
+| --- | --- |
+| `fetch` | The bookmark list via [twitter-cli](https://github.com/public-clis/twitter-cli)'s client, using your browser's x.com cookies (no API key). X bookmark folders are recorded. |
+| `enrich` | For posts that are replies or have replies, the conversation is fetched and the author's own reply chain around the bookmarked post becomes the thread — from reply ids and author ids, not guessed from the text. Quote stubs are fetched (depth 3, cycle-safe); links are fetched in parallel and their text extracted (trafilatura, PDFs with pdfium); pictures are downloaded once, content-addressed. |
+| `digest` | One structured-output LLM call per bookmark (title, summary, key points), cached by a hash of its material — re-runs only summarize what changed. |
+| `organize` | Each bookmark is encoded by a late-interaction model ([mLateOn](https://huggingface.co/lightonai/mLateOn) via [PyLate](https://github.com/lightonai/pylate)): a vector per token, not one per note. Every pair is scored with ColBERT **MaxSim**, then corrected for hubness (CSLS) so long, generic notes don't look similar to everything. Folders are built top-down by spectral clustering on that similarity graph, choosing the number of folders per level by silhouette score; small groups fold into their nearest sibling; depth follows the data. The LLM names each level's folders together, so siblings get distinct names. |
+| `export` | A Fortress manifest zip and an Obsidian-style vault from the same notes. |
+| `unbookmark` | Only when you ask: removes exported bookmarks from X (`--yes` to actually do it). |
 
-Force-redo steps by deleting state:
+Every stage is idempotent and resumable (atomic writes; per-bookmark state in `.cache/`).
+On later runs, **new bookmarks are filed into the existing folders** (most similar folder)
+instead of reshuffling everything; `tbm run --recluster` rebuilds the tree. Re-importing
+into Fortress refreshes notes in place — stable page and block ids — and leaves notes you
+edited in Fortress alone.
 
-- `rm -rf notes/` — re-render only (stage 2 regenerates notes/ every run)
-- `rm -rf .cache/bookmarks/*.json` — re-classify + re-extract everything
-- `.cache/bookmarks/<id>.json` — delete a single field (e.g. `"summary": null`) to force that step to re-run for that bookmark
+## Commands
 
-## Known limits
+```bash
+uv run tbm run [--recluster] [--refresh] [--no-fetch]
+uv run tbm fetch | enrich [--refresh] | digest [--redo] | organize [--recluster]
+uv run tbm export [--format fortress|markdown|both]
+uv run tbm unbookmark [--yes]
+uv run tbm status
+```
 
-- X's bookmarks endpoint only surfaces the most recent ~800 bookmarks; if you have more and care about the older ones, use [`twitter-web-exporter`](https://github.com/prinsss/twitter-web-exporter) (browser UserScript) to dump them first, then hand the JSON to `fetch.py`.
-- `response_format={"type": "json_object"}` is silently ignored by some OpenRouter providers. We strip fences + regex-extract as a hedge, but if you switch to an exotic model and get crashes, that's the first place to look.
+Settings are in [`.env.example`](.env.example) (LLM model — e.g. `typesafe/jev-router` —,
+embedding model, folder sizes, paths).
+
+## Tests
+
+```bash
+uv run pytest                                             # unit tests
+uv run python tests/e2e.py                                # whole pipeline on a fixture
+uv run python tests/e2e.py --fortress ../fortress-notes   # …and import into a real Fortress backend
+```
+
+The end-to-end test runs everything for real except X itself: 39 fixture bookmarks in
+twitter-cli's JSON shape (threads, replies, nested and stub quotes, an X Article, PDFs,
+screenshots, a video, links that fail). With `--fortress` it starts a Fortress backend on a
+scratch folder, imports the export, checks folders, links and text coverage, re-imports it
+(nothing changes), adds new bookmarks (filed into the right folders, the rest refreshed in
+place) and searches Fortress for text that only appears in a screenshot.
+
+## Notes
+
+- First fetch makes one X request per bookmark that is or could be part of a thread;
+  twitter-cli paces requests (≈2.5 s each), so a large first run takes a while. Later runs
+  only do new bookmarks.
+- `sentence-transformers` stays at PyLate's pin (5.3.0): newer releases load mLateOn's
+  projection layers incorrectly. Everything else is on current releases.

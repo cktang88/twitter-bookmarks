@@ -3,5 +3,7 @@
 __pycache__/
 *.pyc
 .cache/
+out/
 notes/
-uv.lock
+.pytest_cache/
+.ruff_cache/

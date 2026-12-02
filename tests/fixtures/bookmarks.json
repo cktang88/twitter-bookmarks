@@ -1,0 +1,1320 @@
+{
+ "bookmarks": [
+  {
+   "id": "1860000000000007919",
+   "text": "Anthropic's write-up on building effective agents is the best practical guide I've read: start with simple workflows (prompt chaining, routing, orchestrator-workers) and only reach for autonomous agents when you need them https://t.co/a1",
+   "author": {
+    "id": "12497",
+    "name": "Simon Willison",
+    "screenName": "simonw"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 13:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://www.anthropic.com/research/building-effective-agents"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000007919"
+  },
+  {
+   "id": "1860000000000015838",
+   "text": "Lilian Weng's LLM-powered autonomous agents post holds up: planning, memory, tool use. Still the clearest map of the space https://t.co/b2",
+   "author": {
+    "id": "33836629",
+    "name": "Andrej Karpathy",
+    "screenName": "karpathy"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 09:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://lilianweng.github.io/posts/2023-06-23-agent/"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000015838"
+  },
+  {
+   "id": "1860000000000023757",
+   "text": "ColBERT late interaction keeps one vector per token and scores with MaxSim. That's why it generalizes so well out of domain compared to single-vector embeddings. Paper: https://t.co/c3 and PyLate makes it easy: https://t.co/c4",
+   "author": {
+    "id": "12497",
+    "name": "Simon Willison",
+    "screenName": "simonw"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 08:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://arxiv.org/abs/2004.12832",
+    "https://github.com/lightonai/pylate"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000023757"
+  },
+  {
+   "id": "1860000000000031676",
+   "text": "The Unreasonable Effectiveness of Recurrent Neural Networks, ten years on. Char-level models taught a lot of us what language models could do https://t.co/d5",
+   "author": {
+    "id": "33836629",
+    "name": "Andrej Karpathy",
+    "screenName": "karpathy"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Tue Nov 17 07:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://karpathy.github.io/2015/05/21/rnn-effectiveness/"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000031676"
+  },
+  {
+   "id": "1860000000000039595",
+   "text": "[1hr Talk] Intro to Large Language Models — LLM OS, scaling laws, jailbreaks and prompt injection https://t.co/e6",
+   "author": {
+    "id": "33836629",
+    "name": "Andrej Karpathy",
+    "screenName": "karpathy"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Sun Nov 15 15:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://www.youtube.com/watch?v=zjkBMFhNj_g"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000039595"
+  },
+  {
+   "id": "1860000000000047514",
+   "text": "Prompt injection is still unsolved, and agents with tools make it worse. A thread on what I've learned 🧵",
+   "author": {
+    "id": "12497",
+    "name": "Simon Willison",
+    "screenName": "simonw"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 3,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 05:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000047514"
+  },
+  {
+   "id": "1860000000000087109",
+   "text": "The Tokio tutorial is genuinely excellent for learning async Rust: spawning, shared state, channels, framing https://t.co/f7",
+   "author": {
+    "id": "1225409",
+    "name": "Jon Gjengset",
+    "screenName": "jonhoo"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 00:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://tokio.rs/tokio/tutorial"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000087109"
+  },
+  {
+   "id": "1860000000000095028",
+   "text": "withoutboats on Pin is the explanation that finally made it click for me: why self-referential futures need it and why the API looks the way it does https://t.co/g8",
+   "author": {
+    "id": "1009431787",
+    "name": "Alex Kladov",
+    "screenName": "matklad"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 23:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://without.boats/blog/pin/"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000095028"
+  },
+  {
+   "id": "1860000000000102947",
+   "text": "Saving this for every new Rust dev I mentor https://t.co/h9",
+   "author": {
+    "id": "1225409",
+    "name": "Jon Gjengset",
+    "screenName": "jonhoo"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Tue Nov 17 17:00:00 +0000 2026",
+   "media": [
+    {
+     "type": "photo",
+     "url": "http://127.0.0.1:8765/rust-errors.png",
+     "altText": null
+    }
+   ],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000102947"
+  },
+  {
+   "id": "1860000000000110866",
+   "text": "Fearless concurrency chapter of the Rust book: threads, message passing with channels, Mutex<T> and Arc<T>, Send and Sync https://t.co/i1",
+   "author": {
+    "id": "1009431787",
+    "name": "Alex Kladov",
+    "screenName": "matklad"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Sat Nov 14 19:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://doc.rust-lang.org/book/ch16-00-concurrency.html"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000110866"
+  },
+  {
+   "id": "1860000000000126704",
+   "text": "(2/4) Biggest win is usually splitting the workspace so that changing a leaf crate doesn't rebuild the world. Watch your dependency graph's depth, not its size.",
+   "author": {
+    "id": "1009431787",
+    "name": "Alex Kladov",
+    "screenName": "matklad"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 1,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 12 07:06:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000118785",
+   "inReplyToStatusId": "1860000000000118785",
+   "inReplyToUserId": "1009431787",
+   "inReplyToScreenName": "matklad"
+  },
+  {
+   "id": "1860000000000150461",
+   "text": "Adding to this: put sccache in CI and cache ~/.cargo/registry; cold builds went from 14 to 4 minutes for us.",
+   "author": {
+    "id": "1225409",
+    "name": "Jon Gjengset",
+    "screenName": "jonhoo"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 12 07:30:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000118785",
+   "inReplyToStatusId": "1860000000000142542",
+   "inReplyToUserId": "1009431787",
+   "inReplyToScreenName": "matklad"
+  },
+  {
+   "id": "1860000000000158380",
+   "text": "Postgres as a job queue works great if you use SKIP LOCKED and keep transactions short. Wrote up the pitfalls https://t.co/j2",
+   "author": {
+    "id": "16217313",
+    "name": "Brandur",
+    "screenName": "brandur"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 19:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://brandur.org/postgres-queues"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000158380"
+  },
+  {
+   "id": "1860000000000166299",
+   "text": "Huge improvement in VACUUM in the latest Postgres",
+   "author": {
+    "id": "16217313",
+    "name": "Brandur",
+    "screenName": "brandur"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 18:00:00 +0000 2026",
+   "media": [
+    {
+     "type": "photo",
+     "url": "http://127.0.0.1:8765/pg-vacuum.png",
+     "altText": null
+    }
+   ],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000166299"
+  },
+  {
+   "id": "1860000000000174218",
+   "text": "Every database claims serializability until you test it. The Jepsen analyses archive: https://t.co/k3",
+   "author": {
+    "id": "15018289",
+    "name": "Kyle Kingsbury",
+    "screenName": "aphyr"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Mon Nov 16 21:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://jepsen.io/analyses"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000174218"
+  },
+  {
+   "id": "1860000000000182137",
+   "text": "If you only read one consensus paper, read Raft. Designed for understandability, and it shows https://t.co/l4",
+   "author": {
+    "id": "15018289",
+    "name": "Kyle Kingsbury",
+    "screenName": "aphyr"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 13 23:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://raft.github.io/raft.pdf"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000182137"
+  },
+  {
+   "id": "1860000000000190056",
+   "text": "SQLite's own page on when to use it (and when not to) is refreshingly honest https://t.co/m5",
+   "author": {
+    "id": "16217313",
+    "name": "Brandur",
+    "screenName": "brandur"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Mon Nov 16 01:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://sqlite.org/whentouse.html"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000190056"
+  },
+  {
+   "id": "1860000000000197975",
+   "text": "Fly's tour of SQLite internals, starting at the B-tree, is a delight https://t.co/n6",
+   "author": {
+    "id": "12497",
+    "name": "Simon Willison",
+    "screenName": "simonw"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Sun Nov 15 05:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://fly.io/blog/sqlite-internals-btree/"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000197975"
+  },
+  {
+   "id": "1860000000000205894",
+   "text": "Good intro to how MVCC works in Postgres: each transaction sees a snapshot, readers never block writers https://t.co/o7",
+   "author": {
+    "id": "16217313",
+    "name": "Brandur",
+    "screenName": "brandur"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 13 08:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://www.postgresql.org/docs/current/mvcc-intro.html"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000205894"
+  },
+  {
+   "id": "1860000000000213813",
+   "text": "This is the right way to think about it. Most 'consensus' bugs I find are really membership-change bugs.",
+   "author": {
+    "id": "15018289",
+    "name": "Kyle Kingsbury",
+    "screenName": "aphyr"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 03:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000213813",
+   "quotedTweet": {
+    "id": "1860000000000182137",
+    "text": "If you only read one consensus paper, read Raft. Designed for understandability, and it shows https://t.co/l4",
+    "author": {
+     "screenName": "aphyr",
+     "name": "Kyle Kingsbury"
+    }
+   }
+  },
+  {
+   "id": "1860000000000221732",
+   "text": "Do things that don't scale. Recruit users manually, one at a time; it's how almost every startup gets going https://t.co/p8",
+   "author": {
+    "id": "183749519",
+    "name": "Paul Graham",
+    "screenName": "pg"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 14:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://paulgraham.com/ds.html"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000221732"
+  },
+  {
+   "id": "1860000000000229651",
+   "text": "The way to get startup ideas is not to try to think of startup ideas. Look for problems, preferably ones you have yourself https://t.co/q9",
+   "author": {
+    "id": "183749519",
+    "name": "Paul Graham",
+    "screenName": "pg"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Mon Nov 16 16:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://paulgraham.com/startupideas.html"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000229651"
+  },
+  {
+   "id": "1860000000000237570",
+   "text": "No more yes. It's either HELL YEAH! or no. https://t.co/r1",
+   "author": {
+    "id": "2206131",
+    "name": "Derek Sivers",
+    "screenName": "sivers"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Sat Nov 14 09:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://sive.rs/hellyeah"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000237570"
+  },
+  {
+   "id": "1860000000000253408",
+   "text": "Two good reminders in one",
+   "author": {
+    "id": "1",
+    "name": "You",
+    "screenName": "you"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 16:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000253408",
+   "quotedTweet": {
+    "id": "1860000000000245489",
+    "text": "This applies to solo creators too: your first 100 fans come one conversation at a time.",
+    "author": {
+     "id": "2206131",
+     "name": "Derek Sivers",
+     "screenName": "sivers"
+    },
+    "metrics": {
+     "likes": 100,
+     "retweets": 10,
+     "replies": 0,
+     "quotes": 1,
+     "views": 5000,
+     "bookmarks": 50
+    },
+    "createdAt": "Thu Nov 19 15:00:00 +0000 2026",
+    "media": [],
+    "urls": [],
+    "isRetweet": false,
+    "lang": "en",
+    "conversationId": "1860000000000245489",
+    "quotedTweet": {
+     "id": "1860000000000221732",
+     "text": "Do things that don't scale. Recruit users manually, one at a time; it's how almost every startup gets going https://t.co/p8",
+     "author": {
+      "id": "183749519",
+      "name": "Paul Graham",
+      "screenName": "pg"
+     },
+     "metrics": {
+      "likes": 100,
+      "retweets": 10,
+      "replies": 0,
+      "quotes": 1,
+      "views": 5000,
+      "bookmarks": 50
+     },
+     "createdAt": "Thu Nov 19 14:00:00 +0000 2026",
+     "media": [],
+     "urls": [
+      "https://paulgraham.com/ds.html"
+     ],
+     "isRetweet": false,
+     "lang": "en",
+     "conversationId": "1860000000000221732"
+    }
+   }
+  },
+  {
+   "id": "1860000000000261327",
+   "text": "Pairs well with this: https://t.co/s2",
+   "author": {
+    "id": "12406242",
+    "name": "Andy Matuschak",
+    "screenName": "andy_matuschak"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 17:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://x.com/pg/status/1860000000000221732"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000261327"
+  },
+  {
+   "id": "1860000000000269246",
+   "text": "Gwern's essay on spaced repetition is still the most thorough review of the evidence https://t.co/t3",
+   "author": {
+    "id": "12406242",
+    "name": "Andy Matuschak",
+    "screenName": "andy_matuschak"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 04:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://www.gwern.net/Spaced-repetition"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000269246"
+  },
+  {
+   "id": "1860000000000277165",
+   "text": "Nicky Case's 'How To Remember Anything Forever-ish' is the friendliest intro to spaced repetition, with comics https://t.co/u4",
+   "author": {
+    "id": "12406242",
+    "name": "Andy Matuschak",
+    "screenName": "andy_matuschak"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Mon Nov 16 11:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://ncase.me/remember/"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000277165"
+  },
+  {
+   "id": "1860000000000285084",
+   "text": "New essay: why books don't work as a medium for understanding, and what might",
+   "author": {
+    "id": "12406242",
+    "name": "Andy Matuschak",
+    "screenName": "andy_matuschak"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Tue Nov 17 22:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://x.com/i/article/1860000000000999999"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000285084",
+   "articleTitle": "Why books don't work",
+   "articleText": "Picture some serious non-fiction tomes. The Selfish Gene; Thinking, Fast and Slow; Guns, Germs, and Steel; etc. Have you ever had a book like this — one you'd read — come up in conversation, only to discover that you'd absorbed what amounts to a few sentences?\n\nBooks are easy to read and hard to remember. The core problem is that a lecture or a book transmits words, and understanding is not a matter of receiving words. Readers need to actively engage: retrieval practice, spaced repetition, and elaboration are what make ideas stick.\n\nWhat if a medium could build those practices in? Mnemonic media embed review prompts in the text itself so that reading becomes the first step of remembering."
+  },
+  {
+   "id": "1860000000000293003",
+   "text": "Browning = flavor. The Maillard reaction, explained: amino acids + reducing sugars above ~140°C https://t.co/v5",
+   "author": {
+    "id": "17592297",
+    "name": "J. Kenji López-Alt",
+    "screenName": "kenji"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 13:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/Maillard_reaction"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000293003"
+  },
+  {
+   "id": "1860000000000300922",
+   "text": "My complete guide to sous vide steak: temperatures, timing, and how to get a great sear after https://t.co/w6",
+   "author": {
+    "id": "17592297",
+    "name": "J. Kenji López-Alt",
+    "screenName": "kenji"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Tue Nov 17 02:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://www.seriouseats.com/the-food-lab-complete-guide-to-sous-vide-steak"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000300922"
+  },
+  {
+   "id": "1860000000000308841",
+   "text": "Dan Luu's notes on cocktail ideas — flavour pairings and ratios that work https://t.co/x7",
+   "author": {
+    "id": "555005",
+    "name": "Dan Luu",
+    "screenName": "danluu"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Sat Nov 14 14:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://danluu.com/cocktail-ideas/"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000308841"
+  },
+  {
+   "id": "1860000000000316760",
+   "text": "Weeknight trick: smash burgers in a carbon steel pan. Press hard in the first 30 seconds, don't touch after.",
+   "author": {
+    "id": "17592297",
+    "name": "J. Kenji López-Alt",
+    "screenName": "kenji"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Mon Nov 16 06:00:00 +0000 2026",
+   "media": [
+    {
+     "type": "photo",
+     "url": "https://picsum.photos/id/292/900/600",
+     "altText": "A burger patty searing in a pan"
+    }
+   ],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000316760"
+  },
+  {
+   "id": "1860000000000324679",
+   "text": "Five cues that fix most deadlifts",
+   "author": {
+    "id": "555003",
+    "name": "Lift Coach",
+    "screenName": "liftcoach"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 06:00:00 +0000 2026",
+   "media": [
+    {
+     "type": "photo",
+     "url": "http://127.0.0.1:8765/deadlift.png",
+     "altText": null
+    }
+   ],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000324679"
+  },
+  {
+   "id": "1860000000000332598",
+   "text": "Progressive overload in one sentence: do a little more than last time — weight, reps or sets — and recover well. Most people stall because they never write anything down.",
+   "author": {
+    "id": "555003",
+    "name": "Lift Coach",
+    "screenName": "liftcoach"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Tue Nov 17 12:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000332598"
+  },
+  {
+   "id": "1860000000000348436",
+   "text": "And to be clear: 'zone 2' just means you can still hold a conversation. Nose-breathing pace.",
+   "author": {
+    "id": "555003",
+    "name": "Lift Coach",
+    "screenName": "liftcoach"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 13 03:30:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000340517",
+   "inReplyToStatusId": "1860000000000340517",
+   "inReplyToUserId": "555003",
+   "inReplyToScreenName": "liftcoach"
+  },
+  {
+   "id": "1860000000000356355",
+   "text": "Butterick's Practical Typography is free online and will make every document you write look better https://t.co/y8",
+   "author": {
+    "id": "555002",
+    "name": "Type Nerd",
+    "screenName": "typeface_nerd"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 11:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://practicaltypography.com/"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000356355"
+  },
+  {
+   "id": "1860000000000364274",
+   "text": "Kerning ≠ tracking. Save this.",
+   "author": {
+    "id": "555002",
+    "name": "Type Nerd",
+    "screenName": "typeface_nerd"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 05:00:00 +0000 2026",
+   "media": [
+    {
+     "type": "photo",
+     "url": "http://127.0.0.1:8765/kerning.png",
+     "altText": null
+    }
+   ],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000364274"
+  },
+  {
+   "id": "1860000000000372193",
+   "text": "A short video on how optical kerning works in modern font engines",
+   "author": {
+    "id": "555002",
+    "name": "Type Nerd",
+    "screenName": "typeface_nerd"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Mon Nov 16 23:00:00 +0000 2026",
+   "media": [
+    {
+     "type": "video",
+     "url": "https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/x.mp4",
+     "posterUrl": "https://picsum.photos/id/180/1280/720",
+     "durationMs": 42000
+    }
+   ],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000372193"
+  },
+  {
+   "id": "1860000000000380112",
+   "text": "Startups take off when founders talk to users every single week. Not a survey — a conversation.",
+   "author": {
+    "id": "183749519",
+    "name": "Paul Graham",
+    "screenName": "pg"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 03:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": true,
+   "lang": "en",
+   "conversationId": "1860000000000380112",
+   "retweetedBy": "sivers"
+  }
+ ],
+ "tweets": [
+  {
+   "id": "1860000000000055433",
+   "text": "The core problem: an LLM can't reliably tell your instructions apart from instructions hidden in the content it reads (web pages, emails, PDFs).",
+   "author": {
+    "id": "12497",
+    "name": "Simon Willison",
+    "screenName": "simonw"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 05:06:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000047514",
+   "inReplyToStatusId": "1860000000000047514",
+   "inReplyToUserId": "12497",
+   "inReplyToScreenName": "simonw"
+  },
+  {
+   "id": "1860000000000063352",
+   "text": "The lethal trifecta: private data + untrusted content + a way to exfiltrate. Any agent with all three can be tricked into leaking your data.",
+   "author": {
+    "id": "12497",
+    "name": "Simon Willison",
+    "screenName": "simonw"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 05:12:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000047514",
+   "inReplyToStatusId": "1860000000000055433",
+   "inReplyToUserId": "12497",
+   "inReplyToScreenName": "simonw"
+  },
+  {
+   "id": "1860000000000071271",
+   "text": "Mitigations that actually help: remove one leg of the trifecta, run untrusted content through a quarantined model with no tools, and require human approval for actions.",
+   "author": {
+    "id": "12497",
+    "name": "Simon Willison",
+    "screenName": "simonw"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 05:18:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000047514",
+   "inReplyToStatusId": "1860000000000063352",
+   "inReplyToUserId": "12497",
+   "inReplyToScreenName": "simonw"
+  },
+  {
+   "id": "1860000000000079190",
+   "text": "great thread, the trifecta framing is very useful",
+   "author": {
+    "id": "33836629",
+    "name": "Andrej Karpathy",
+    "screenName": "karpathy"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 20 05:30:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000047514",
+   "inReplyToStatusId": "1860000000000047514",
+   "inReplyToUserId": "12497",
+   "inReplyToScreenName": "simonw"
+  },
+  {
+   "id": "1860000000000118785",
+   "text": "Some notes on making Rust builds faster (1/4)",
+   "author": {
+    "id": "1009431787",
+    "name": "Alex Kladov",
+    "screenName": "matklad"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 2,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 12 07:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000118785"
+  },
+  {
+   "id": "1860000000000134623",
+   "text": "(3/4) Use a faster linker (mold or lld), turn off debuginfo for dependencies, and avoid heavy proc macros in hot crates.",
+   "author": {
+    "id": "1009431787",
+    "name": "Alex Kladov",
+    "screenName": "matklad"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 12 07:12:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000118785",
+   "inReplyToStatusId": "1860000000000126704",
+   "inReplyToUserId": "1009431787",
+   "inReplyToScreenName": "matklad"
+  },
+  {
+   "id": "1860000000000142542",
+   "text": "(4/4) And measure: cargo build --timings shows exactly which crates serialize the build.",
+   "author": {
+    "id": "1009431787",
+    "name": "Alex Kladov",
+    "screenName": "matklad"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 12 07:18:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000118785",
+   "inReplyToStatusId": "1860000000000134623",
+   "inReplyToUserId": "1009431787",
+   "inReplyToScreenName": "matklad"
+  },
+  {
+   "id": "1860000000000245489",
+   "text": "This applies to solo creators too: your first 100 fans come one conversation at a time.",
+   "author": {
+    "id": "2206131",
+    "name": "Derek Sivers",
+    "screenName": "sivers"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 15:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000245489",
+   "quotedTweet": {
+    "id": "1860000000000221732",
+    "text": "Do things that don't scale. Recruit users manually, one at a time; it's how almost every startup gets going https://t.co/p8",
+    "author": {
+     "id": "183749519",
+     "name": "Paul Graham",
+     "screenName": "pg"
+    },
+    "metrics": {
+     "likes": 100,
+     "retweets": 10,
+     "replies": 0,
+     "quotes": 1,
+     "views": 5000,
+     "bookmarks": 50
+    },
+    "createdAt": "Thu Nov 19 14:00:00 +0000 2026",
+    "media": [],
+    "urls": [
+     "https://paulgraham.com/ds.html"
+    ],
+    "isRetweet": false,
+    "lang": "en",
+    "conversationId": "1860000000000221732"
+   }
+  },
+  {
+   "id": "1860000000000340517",
+   "text": "Zone 2 cardio 3x/week did more for my lifting recovery than any supplement.",
+   "author": {
+    "id": "555003",
+    "name": "Lift Coach",
+    "screenName": "liftcoach"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Fri Nov 13 03:00:00 +0000 2026",
+   "media": [],
+   "urls": [],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000340517"
+  }
+ ],
+ "folders": {
+  "Read later": [
+   "1860000000000015838",
+   "1860000000000221732"
+  ],
+  "Recipes": [
+   "1860000000000293003",
+   "1860000000000300922",
+   "1860000000000316760"
+  ]
+ }
+}

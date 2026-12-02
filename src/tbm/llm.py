@@ -1,4 +1,4 @@
-"""OpenRouter calls: one digest per bookmark, one naming call per folder level.
+"""OpenRouter calls (the digest per bookmark here; folder grouping in grouping.py).
 
 Default model: anthropic/claude-haiku-5.5 (LLM_MODEL overrides, e.g.
 typesafe/jev-router to let OpenRouter's router pick per request). Replies are
@@ -197,37 +197,3 @@ def digest(llm: LLM, bm: Bookmark, media_dir: Path) -> Digest:
         model=llm.model,
         input_hash=digest_input_hash(bm),
     )
-
-
-# --- folder names -------------------------------------------------------------------------
-
-_NAMES_SYSTEM = """You name the folders of a personal knowledge base of saved X posts.
-You get sibling groups that sit inside the same parent folder; each group lists
-the titles of its notes. Give each group a folder name:
-
-- 1-4 words, Title Case, no punctuation except '&' or '-', no emoji.
-- Specific to what the notes share ("Rust Async Runtimes", "Postgres Internals",
-  "Startup Fundraising"), never generic ("Tech", "Misc", "Interesting Posts").
-- Siblings must have clearly different names, and must not repeat the parent
-  folder's name (they are already inside it).
-Return exactly one name per group, in order."""
-
-
-def name_groups(llm: LLM, parent: list[str], groups: list[list[str]]) -> list[str]:
-    where = " › ".join(parent) if parent else "(top level)"
-    lines = [f"Parent folder: {where}", ""]
-    for i, titles in enumerate(groups, 1):
-        lines.append(f"Group {i} ({len(titles)} notes):")
-        lines += [f"- {t}" for t in titles[:15]]
-        lines.append("")
-    schema = {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["names"],
-        "properties": {"names": {"type": "array", "items": {"type": "string"}}},
-    }
-    data = llm.json(_NAMES_SYSTEM, "\n".join(lines), schema, "folder_names", max_tokens=800)
-    names = [" ".join(str(n).split()).strip(" ./")[:60] for n in data.get("names") or []]
-    if len(names) != len(groups):
-        raise LLMError(f"expected {len(groups)} names, got {len(names)}")
-    return names

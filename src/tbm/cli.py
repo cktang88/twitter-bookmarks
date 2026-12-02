@@ -14,17 +14,17 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     run = sub.add_parser("run", help="fetch, enrich, summarize, organize and export (the usual command)")
     run.add_argument("--refresh", action="store_true", help="re-enrich bookmarks already enriched")
-    run.add_argument("--recluster", action="store_true", help="rebuild the folder tree from scratch")
+    run.add_argument("--regroup", action="store_true", help="design the folders from scratch")
     run.add_argument("--no-fetch", action="store_true", help="work from the archive only (no X requests for the list)")
     sub.add_parser("fetch", help="fetch the bookmark list from X into the archive")
     en = sub.add_parser("enrich", help="unroll threads, resolve quotes, fetch links and pictures")
     en.add_argument("--refresh", action="store_true")
     dg = sub.add_parser("digest", help="summarize and title each bookmark with the LLM")
     dg.add_argument("--redo", action="store_true", help="summarize everything again (e.g. after changing LLM_MODEL)")
-    org = sub.add_parser("organize", help="embed (ColBERT), build the folder tree, name folders, find related notes")
-    org.add_argument("--recluster", action="store_true")
+    org = sub.add_parser("organize", help="group bookmarks into folders (new ones go into existing folders)")
+    org.add_argument("--regroup", action="store_true", help="design the folders from scratch")
     ex = sub.add_parser("export", help="write the Fortress import file and/or Markdown vault")
-    ex.add_argument("--format", choices=["fortress", "markdown", "both"], default="both")
+    ex.add_argument("--format", choices=["fortress", "markdown", "html", "all"], default="all")
     ub = sub.add_parser("unbookmark", help="remove exported bookmarks from your X bookmarks")
     ub.add_argument("--yes", action="store_true", help="actually do it (otherwise only says how many)")
     sub.add_parser("status", help="counts of what's in the archive")
@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     p = Pipeline(settings)
     try:
         if args.cmd == "run":
-            run_all(settings, refresh=args.refresh, recluster=args.recluster, skip_fetch=args.no_fetch)
+            run_all(settings, refresh=args.refresh, regroup=args.regroup, skip_fetch=args.no_fetch)
         elif args.cmd == "fetch":
             p.fetch()
         elif args.cmd == "enrich":
@@ -42,9 +42,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "digest":
             p.digest(args.redo)
         elif args.cmd == "organize":
-            p.organize(args.recluster)
+            p.organize(args.regroup)
         elif args.cmd == "export":
-            p.export(formats=("fortress", "markdown") if args.format == "both" else (args.format,))
+            p.export(formats=("fortress", "markdown", "html") if args.format == "all" else (args.format,))
         elif args.cmd == "unbookmark":
             p.unbookmark(args.yes)
         elif args.cmd == "status":

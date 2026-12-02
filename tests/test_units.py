@@ -2,12 +2,10 @@ import json
 import zipfile
 from pathlib import Path
 
-import numpy as np
-
-from tbm import cluster
+from tbm import grouping
 from tbm.document import build_note, page_guid
 from tbm.enrich import unroll
-from tbm.export import Corpus, write_fortress, write_markdown
+from tbm.export import Corpus, write_fortress, write_html, write_markdown
 from tbm.extract import _normalize_html, _reflow_pdf
 from tbm.models import Bookmark, Digest, Media, Post
 from tbm.source import clean_text, is_x_url, status_id
@@ -60,55 +58,71 @@ def test_unroll_single_post():
     assert unroll(p, [p]) == ([p], [])
 
 
-def test_csls_removes_hub_bias():
-    rng = np.random.default_rng(0)
-    base = rng.uniform(0.2, 0.4, (6, 6))
-    sim = (base + base.T) / 2
-    sim[0, :] = sim[:, 0] = 0.8  # a hub close to everything
-    np.fill_diagonal(sim, 1.0)
-    adj = cluster.csls(sim, k=2)
+class FakeLLM:
+    """Plays the model: proposes folders by author topic, files by keyword, records prompts."""
 
-    def margin(m, i):  # how far the hub beats the best non-hub neighbour of i
-        others = [m[i, j] for j in range(1, 6) if j != i]
-        return m[i, 0] - max(others)
+    model = "fake"
 
-    for i in range(1, 6):
-        assert margin(adj, i) < margin(sim, i)
+    def __init__(self, skip_first_filing=False):
+        self.prompts = []
+        self.skip = skip_first_filing
 
-
-def _blobs(sizes, seed=0):
-    rng = np.random.default_rng(seed)
-    labels = np.repeat(np.arange(len(sizes)), sizes)
-    centers = rng.normal(size=(len(sizes), 32))
-    x = centers[labels] + 0.15 * rng.normal(size=(len(labels), 32))
-    x /= np.linalg.norm(x, axis=1, keepdims=True)
-    return x @ x.T, labels
-
-
-def test_build_tree_recovers_groups_and_respects_sizes():
-    sim, labels = _blobs([12, 10, 9, 7])
-    ids = [str(i) for i in range(len(labels))]
-    tree = cluster.build_tree(ids, sim, leaf_max=12, leaf_min=3, max_depth=3)
-    leaves = list(tree.leaves())
-    assert sorted(m for leaf in leaves for m in leaf.members) == sorted(ids)
-    for leaf in leaves:
-        assert len({labels[int(m)] for m in leaf.members}) == 1  # pure
-        assert len(leaf.members) <= 12
-    # round trip + incremental placement
-    again = cluster.Node.from_dict(json.loads(json.dumps(tree.to_dict())))
-    new_sim, new_labels = _blobs([12, 10, 9, 7, 0])
-    placed = cluster.assign_new(again, ids, new_sim)
-    assert placed == []
+    def json(self, system, content, schema, name, max_tokens=0):
+        self.prompts.append((name, content))
+        if name == "folder_plan":
+            return {
+                "folders": [
+                    {"name": "Rust", "description": "Rust", "subfolders": []},
+                    {"name": "Cooking", "description": "food", "subfolders": []},
+                    {"name": "Rust", "description": "duplicate, dropped", "subfolders": []},
+                ]
+            }
+        lines = [ln for ln in content.split("Bookmarks:")[1].splitlines() if ln[:1].isdigit()]
+        out = []
+        for ln in lines:
+            i = int(ln.split(".")[0])
+            if self.skip and i == 0:
+                continue
+            out.append({"item": i, "folder": 1 if ("steak" in ln or "@kenji" in ln) else 0})
+        self.skip = False
+        return {"assignments": out}
 
 
-def test_assign_new_places_into_most_similar_leaf():
-    sim, labels = _blobs([8, 8])
-    ids = [str(i) for i in range(16)]
-    tree = cluster.Node(id="r", children=[cluster.Node(id="a", members=ids[:7]), cluster.Node(id="b", members=ids[8:15])])
-    placed = cluster.assign_new(tree, ids, sim)
-    assert set(placed) == {"7", "15"}
-    a, b = tree.children
-    assert "7" in a.members and "15" in b.members
+def _gbm(i, handle, title):
+    post = P(str(i), handle, title)
+    return Bookmark(id=str(i), post=post, digest=Digest(title=title, summary=title))
+
+
+def test_grouping_build_retries_missed_and_uses_author():
+    bms = [_gbm(1, "jonhoo", "Tokio tutorial"), _gbm(2, "kenji", "Salting steak"), _gbm(3, "kenji", "Knife skills")]
+    llm = FakeLLM(skip_first_filing=True)
+    tree = grouping.build(llm, bms)
+    folders = {path[0]: leaf.members for path, leaf in tree.leaves()}
+    assert folders == {"Rust": ["1"], "Cooking": ["2", "3"]}  # duplicate folder dropped, missed item retried
+    plan_prompt = llm.prompts[0][1]
+    assert "@kenji (2)" in plan_prompt and "[@jonhoo] Tokio tutorial" in plan_prompt
+
+    # New bookmarks are filed into the existing folders, with where their author usually goes.
+    by_id = {b.id: b for b in bms}
+    new = _gbm(4, "kenji", "Pan sauce basics")
+    by_id["4"] = new
+    grouping.add_new(llm, tree, [new], by_id)
+    assert "author usually in: Cooking" in llm.prompts[-1][1]
+    assert "4" in dict((p[0], leaf.members) for p, leaf in tree.leaves())["Cooking"]
+
+
+def test_grouping_fallback_and_prune():
+    bms = [_gbm(i, "pg" if i < 4 else f"u{i}", f"t{i}") for i in range(1, 7)]
+    bms[5].x_folders = ["Read later"]
+    tree = grouping.fallback(bms)
+    names = {path[0]: leaf.members for path, leaf in tree.leaves()}
+    assert names == {"@pg": ["1", "2", "3"], "Read later": ["6"], "Unsorted": ["4", "5"]}
+    root = grouping.Node(
+        "r", "", children=[grouping.Node("a", "A", children=[grouping.Node("b", "B", ["1"]), grouping.Node("c", "C")])]
+    )
+    grouping.prune(root)
+    assert [(p, leaf.members) for p, leaf in root.leaves()] == [(("A",), ["1"])]
+    assert grouping.Node.from_dict(json.loads(json.dumps(root.to_dict()))).to_dict() == root.to_dict()
 
 
 def test_pdf_reflow_and_html_normalization():
@@ -146,19 +160,17 @@ def test_note_blocks_and_fortress_manifest(tmp_path: Path):
     quoted = P("7", "q", "quoted text")
     b.post.quoted = quoted
     b.thread = [b.post]
-    tree = cluster.Node(
+    tree = grouping.Node(
         id="root",
-        children=[cluster.Node(id="l1", name="Folder A", members=["1"]), cluster.Node(id="l2", name="Folder B", members=["2"])],
+        children=[grouping.Node(id="l1", name="Folder A", members=["1"]), grouping.Node(id="l2", name="Folder B", members=["2"])],
     )
-    corpus = Corpus([a, b], tree, {"1": ["2"], "2": ["1"]})
-    blocks = build_note(b, corpus.titles, ["1"])
+    corpus = Corpus([a, b], tree)
+    blocks = build_note(b)
     oids = [bl["object_id"] for bl in blocks]
     assert len(oids) == len(set(oids))  # unique per page
-    assert build_note(b, corpus.titles, ["1"]) == blocks  # deterministic -> stable re-imports
+    assert build_note(b) == blocks  # deterministic -> stable re-imports
     quote_i = next(i for i, bl in enumerate(blocks) if bl["type"] == "quote")
     assert blocks[quote_i + 1]["indent"] == 1 and blocks[quote_i + 1]["text"] == "quoted text"
-    related = blocks[-1]
-    assert related["marks"][0]["onenote"]["page_id"] == page_guid("1")
 
     out = tmp_path / "x.zip"
     report = write_fortress(corpus, store, out, "X Bookmarks")
@@ -177,5 +189,13 @@ def test_note_blocks_and_fortress_manifest(tmp_path: Path):
 
     vault = write_markdown(corpus, store, tmp_path / "vault")
     text = (tmp_path / "vault" / "Folder B" / "Second note.md").read_text()
-    assert "[[First note]]" in text and text.startswith("---\ntitle:")
+    assert text.startswith("---\ntitle:") and "quoted text" in text
     assert vault["notes"] == 2
+
+    page = write_html(corpus, store, tmp_path / "vault")
+    html = (tmp_path / "vault" / "index.html").read_text()
+    data = json.loads(html.split('<script id="data" type="application/json">')[1].split("</script>")[0])
+    assert page["items"] == 2 and [c["name"] for c in data["tree"]["children"]] == ["Folder A", "Folder B"]
+    first = next(i for i in data["items"] if i["id"] == "1")
+    assert first["thumb"] == f"assets/{asset}" and (tmp_path / "vault" / first["thumb"]).exists()
+    assert first["note"] == "Folder A/First note.md" and (tmp_path / "vault" / first["note"]).exists()

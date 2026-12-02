@@ -1,4 +1,4 @@
-"""On-disk state: per-bookmark JSON, content-addressed media, cached embeddings.
+"""On-disk state: per-bookmark JSON and content-addressed media.
 
 Every write is atomic (temp file + rename), so an interrupted run never leaves a
 half-written file behind and the next run simply continues.
@@ -11,8 +11,6 @@ import json
 import os
 import tempfile
 from pathlib import Path
-
-import numpy as np
 
 from .models import Bookmark
 
@@ -34,8 +32,7 @@ class Store:
         self.root = root
         self.bookmarks_dir = root / "bookmarks"
         self.media_dir = root / "media"
-        self.vectors_dir = root / "vectors"
-        for d in (self.bookmarks_dir, self.media_dir, self.vectors_dir):
+        for d in (self.bookmarks_dir, self.media_dir):
             d.mkdir(parents=True, exist_ok=True)
 
     # bookmarks
@@ -73,18 +70,6 @@ class Store:
 
     def media_path(self, name: str) -> Path:
         return self.media_dir / name
-
-    # embeddings (one .npy of token vectors per bookmark, keyed by input hash)
-
-    def get_vectors(self, key: str) -> np.ndarray | None:
-        path = self.vectors_dir / f"{key}.npy"
-        return np.load(path) if path.exists() else None
-
-    def put_vectors(self, key: str, vectors: np.ndarray) -> None:
-        path = self.vectors_dir / f"{key}.npy"
-        tmp = path.with_suffix(".tmp.npy")
-        np.save(tmp, vectors.astype(np.float16))
-        os.replace(tmp, path)
 
     # small JSON documents (folder tree, run info)
 

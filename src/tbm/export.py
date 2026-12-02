@@ -4,9 +4,11 @@
   the format of fortress-notes' OneNote importer (format version 1). Import it
   with File › Import › From OneNote… › Import a file (or ``POST /api/import/onenote``).
   Folders become nested folders, notes keep their pictures, source URL and date,
-  "Related" entries become real note links, and re-importing a newer export
-  refreshes notes in place (notes you edited in Fortress are left alone).
-* ``markdown``: an Obsidian-style vault (front matter, [[wikilinks]], ``assets/``).
+  and re-importing a newer export refreshes notes in place (notes you edited in
+  Fortress are left alone). Fortress then adds search and related notes itself.
+* ``markdown`` + ``html`` (the backup for anyone not using Fortress): an
+  Obsidian-style vault, and an ``index.html`` in it to browse and search the
+  folders as cards — one self-contained file, no server.
 """
 
 from __future__ import annotations
@@ -20,8 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import __version__
-from .cluster import Node
 from .document import build_note, page_guid
+from .grouping import Node
 from .models import Bookmark
 from .store import Store
 
@@ -48,11 +50,12 @@ def _now() -> str:
 class Corpus:
     """Everything the writers need, computed once."""
 
-    def __init__(self, bookmarks: list[Bookmark], tree: Node, related: dict[str, list[str]]):
+    def __init__(self, bookmarks: list[Bookmark], tree: Node):
         self.by_id = {b.id: b for b in bookmarks}
         self.tree = tree
         self.titles = {b.id: (b.digest.title if b.digest else b.post.text[:80] or f"Post {b.id}") for b in bookmarks}
-        self.notes = {b.id: build_note(b, self.titles, related.get(b.id, [])) for b in bookmarks}
+        self.notes = {b.id: build_note(b) for b in bookmarks}
+        self.md_paths: dict[str, str] = {}  # set by write_markdown: id -> path relative to the vault
 
     def ordered(self, members: list[str]) -> list[Bookmark]:
         bms = [self.by_id[m] for m in members if m in self.by_id]
@@ -243,9 +246,7 @@ def _inline(block: dict, names: dict[str, str]) -> str:
             continue
         out.append(styled(text[pos : m["start"]], pos, m["start"]))
         label = text[m["start"] : m["end"]]
-        if m.get("x_bookmark") in names:
-            out.append(f"[[{names[m['x_bookmark']]}|{label}]]" if names[m["x_bookmark"]] != label else f"[[{label}]]")
-        elif label == m["href"]:
+        if label == m["href"]:
             out.append(label)
         else:
             out.append(f"[{styled(label, m['start'], m['end'])}](<{m['href']}>)")
@@ -314,6 +315,7 @@ def write_markdown(corpus: Corpus, store: Store, out: Path) -> dict:
                     "author": f"@{bm.post.handle}",
                 }
                 head = "---\n" + "".join(f"{k}: {json.dumps(v, ensure_ascii=False)}\n" for k, v in front.items() if v) + "---\n\n"
+                corpus.md_paths[bm.id] = (folder / f"{names[bm.id]}.md").relative_to(out).as_posix()
                 (folder / f"{names[bm.id]}.md").write_text(
                     head + _markdown(blocks, names, "../" * len(folder.relative_to(out).parts) + "assets/"), encoding="utf-8"
                 )
@@ -327,3 +329,71 @@ def write_markdown(corpus: Corpus, store: Store, out: Path) -> dict:
 
     rec(corpus.tree, out)
     return {"notes": len(names), "dir": str(out)}
+
+
+# --- HTML (browse and search the backup) --------------------------------------------------
+
+
+def _copy_assets(store: Store, out: Path, names: list[str]) -> None:
+    (out / "assets").mkdir(parents=True, exist_ok=True)
+    for a in names:
+        src, dst = store.media_path(a), out / "assets" / a
+        if src.exists() and not dst.exists():
+            shutil.copyfile(src, dst)
+
+
+def write_html(corpus: Corpus, store: Store, out: Path) -> dict:
+    """``out/index.html``: folders on the left, bookmarks as cards, instant search."""
+    items, assets = [], []
+
+    def thumb(bm: Bookmark) -> str:
+        for p in bm.all_posts():
+            for m in p.media:
+                if m.asset or m.poster_asset:
+                    return m.asset or m.poster_asset
+        return ""
+
+    def rec(node: Node, path: list[str]) -> dict:
+        if node.is_leaf:
+            ids = []
+            for bm in corpus.ordered(node.members):
+                t = thumb(bm)
+                if t:
+                    assets.append(t)
+                d = bm.digest
+                items.append(
+                    {
+                        "id": bm.id,
+                        "folder": " › ".join(path),
+                        "title": corpus.titles[bm.id],
+                        "summary": d.summary if d else bm.post.text[:300],
+                        "points": d.key_points if d else [],
+                        "author": bm.post.handle,
+                        "name": bm.post.name,
+                        "date": bm.post.created_at[:10],
+                        "url": bm.post.url,
+                        "thumb": f"assets/{t}" if t else "",
+                        "note": corpus.md_paths.get(bm.id, ""),
+                        "thread": len(bm.thread),
+                        "links": [{"title": lk.title or lk.url, "url": lk.final_url or lk.url} for lk in bm.links],
+                        "text": " ".join(p.text for p in bm.all_posts())[:2000],
+                    }
+                )
+                ids.append(bm.id)
+            return {"name": path[-1] if path else "All", "path": " › ".join(path), "ids": ids}
+        return {
+            "name": path[-1] if path else "All",
+            "path": " › ".join(path),
+            "children": [rec(c, [*path, c.name]) for c in node.children],
+        }
+
+    tree = rec(corpus.tree, [])
+    _copy_assets(store, out, assets)
+    data = json.dumps({"tree": tree, "items": items}, ensure_ascii=False).replace("</", "<\\/")
+    html = _HTML.replace("__DATA__", data).replace("__TITLE__", "X Bookmarks")
+    path = out / "index.html"
+    path.write_text(html, encoding="utf-8")
+    return {"path": str(path), "items": len(items)}
+
+
+_HTML = (Path(__file__).parent / "browse.html").read_text(encoding="utf-8")

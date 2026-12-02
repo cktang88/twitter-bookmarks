@@ -214,9 +214,25 @@ def main() -> int:
 
     walk(tree)
     check(len(leaves) >= 4 and all(node["name"] for node in leaves), f"{len(leaves)} named folders")
+    folder_of = {m: leaf["name"] for leaf in leaves for m in leaf["members"]}
+
+    def same_folder(*needles: str) -> bool:
+        hits = [b.id for b in bms.values() for nd in needles if nd.lower() in (b.digest.title + b.post.text).lower()]
+        return len({folder_of[h] for h in hits}) == 1 and len(hits) >= len(needles)
+
+    check(same_folder("Tokio", "Pin"), "Rust notes share a folder")
+    check(same_folder("Maillard", "sous vide"), "cooking notes share a folder")
+    check(same_folder("Raft", "Jepsen"), "consensus/database notes share a folder")
+    check(
+        len({folder_of[b.id] for b in bms.values() if b.post.handle == "typeface_nerd"}) == 1,
+        "a single-topic author's bookmarks stay together",
+    )
+    print(f"     unsorted: {sum(1 for leaf in leaves if leaf['name'] == 'Unsorted' for _ in leaf['members'])}")
     zip_path = Path(out["fortress"]["path"])
     check(zip_path.exists() and out["fortress"]["pages"] == n, "Fortress import file written")
     check(len(list((work / "out" / "vault").rglob("*.md"))) == n, "Markdown vault written")
+    html = (work / "out" / "vault" / "index.html").read_text()
+    check(html.count('"id":') >= n and "</script>" in html, "browsable index.html written")
 
     print("== 2. second run: nothing new, nothing redone")
     digests = {b.id: b.digest.model_dump() for b in bms.values()}
@@ -241,19 +257,16 @@ def main() -> int:
                 nb["pages_created"] == n and not nb["warnings"] and not nb["failed_sections"], f"{n} notes created, no warnings"
             )
             check(not nb["low_coverage_pages"], "all text imported (coverage check)")
-            check(
-                res["links"]["rewritten"] > 0 and not res["links"]["unresolved"],
-                f"{res['links']['rewritten']} related-note links resolved",
-            )
+            check(not res["links"]["unresolved"], "no unresolved links")
             nav = fortress.tree()
             docs = list(flat_docs(nav))
             check(len(docs) == n, "every note is in the folder tree")
             check(
-                {p[1] for p, _ in docs if len(p) > 1} == {leaf["name"] for leaf in leaves},
-                "Fortress folders match the clustering",
+                {p[-1] for p, _ in docs if len(p) > 1} == {leaf["name"] for leaf in leaves},
+                "Fortress folders match the grouping",
             )
             md = fortress.http.get(f"/api/block-documents/{docs[0][1]['doc']}/markdown").text
-            check("source: https://x.com/" in md and "## Related" in md, "note has its source URL and related links")
+            check("source: https://x.com/" in md and "View on X" in md, "note has its source URL and the post")
 
             res = fortress.import_zip(first_zip)
             check(res["notebooks"][0]["pages_unchanged"] == n, "re-import of the same export changes nothing")

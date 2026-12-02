@@ -9,14 +9,12 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 
-import numpy as np
-
-from . import cluster
+from . import grouping
 from . import llm as llm_mod
 from .config import Settings
-from .embed import Encoder, embed_all, maxsim_matrix
 from .enrich import enrich_all
-from .export import Corpus, write_fortress, write_markdown
+from .export import Corpus, write_fortress, write_html, write_markdown
+from .grouping import Node
 from .models import Bookmark
 from .source import Source, open_source
 from .store import Store
@@ -76,7 +74,9 @@ class Pipeline:
         if not todo:
             return
         if not self.s.openrouter_api_key:
-            print(f"OPENROUTER_API_KEY is not set: {len(todo)} bookmark(s) left unsummarized (titles fall back to the post text).")
+            print(
+                f"OPENROUTER_API_KEY is not set: {len(todo)} bookmark(s) left unsummarized (titles fall back to the post text)."
+            )
             return
         print(f"Summarizing {len(todo)} bookmark(s) with {self.s.llm_model}…")
         client = llm_mod.LLM(self.s.openrouter_api_key, self.s.llm_model)
@@ -100,87 +100,56 @@ class Pipeline:
 
     # 4. organize
 
-    def organize(self, recluster: bool = False) -> tuple[cluster.Node, dict[str, list[str]]]:
+    def organize(self, regroup: bool = False) -> Node:
         bms = self.store.all()
         if not bms:
             raise SystemExit("Nothing to organize: run `tbm fetch` first.")
-        ids = [b.id for b in bms]
-        encoder = Encoder(self.s.colbert_model, self.s.colbert_revision, self.s.doc_tokens, self.s.pool_factor, self.s.device)
-        vectors = embed_all(self.store, encoder, bms)
-        print("Scoring every pair of bookmarks with MaxSim…")
-        sim = cluster.csls(maxsim_matrix(vectors), k=min(10, max(2, len(ids) // 4)))
-
+        by_id = {b.id: b for b in bms}
         saved = self.store.read_json("tree.json")
-        tree = None
-        if saved and saved.get("model") == encoder.model_name and not recluster:
-            tree = cluster.Node.from_dict(saved["tree"])
-        if tree is not None:
-            known = set(tree.all_members())
-            fresh = [i for i in ids if i not in known]
-            if len(fresh) > max(10, 0.3 * len(ids)):
-                print(f"  {len(fresh)} new bookmarks is a lot: rebuilding folders (pass --recluster to force)")
-                tree = None
-            else:
-                placed = cluster.assign_new(tree, ids, sim)
-                if placed:
-                    print(f"  placed {len(placed)} new bookmark(s) into existing folders")
-                tree = _prune(tree)
-        if tree is None:
-            print("Building folders…")
-            tree = cluster.build_tree(ids, sim, self.s.leaf_max, self.s.leaf_min, self.s.max_depth)
-        self._name(tree, bms, ids, sim)
-        related = cluster.related(ids, sim, self.s.related_per_note)
-        self.store.write_json("tree.json", {"model": encoder.model_name, "tree": tree.to_dict()})
-        self.store.write_json("related.json", related)
-        _print_tree(tree)
-        return tree, related
-
-    def _name(self, tree: cluster.Node, bms: list[Bookmark], ids: list[str], sim: np.ndarray) -> None:
-        titles = {b.id: (b.digest.title if b.digest else b.post.text[:80]) for b in bms}
-        if tree.is_leaf:
-            tree.name = tree.name or "All Bookmarks"
-            return
-        pending = [(tree, [])]
-        client = None
-        try:
-            while pending:
-                node, path = pending.pop(0)
-                if any(not c.name for c in node.children):
-                    groups = [[titles[m] for m in cluster.representatives(c.all_members(), ids, sim)] for c in node.children]
-                    try:
-                        client = client or llm_mod.LLM(self.s.openrouter_api_key, self.s.llm_model)
-                        names = llm_mod.name_groups(client, path, groups)
-                    except llm_mod.LLMError as exc:
-                        print(f"  naming folders under {' › '.join(path) or 'top'} failed: {exc}")
-                        names = [_fallback_name(g) for g in groups]
-                    for c, n in zip(node.children, names, strict=False):
-                        if not c.name:
-                            c.name = n
-                _dedupe([c for c in node.children])
-                for c in node.children:
-                    if not c.is_leaf:
-                        pending.append((c, [*path, c.name]))
-        finally:
-            if client:
+        tree = Node.from_dict(saved["tree"]) if saved and not regroup else None
+        if not self.s.openrouter_api_key:
+            print("No OPENROUTER_API_KEY: grouping by X bookmark folder and author instead.")
+            tree = grouping.fallback(bms)
+        else:
+            client = llm_mod.LLM(self.s.openrouter_api_key, self.s.llm_model)
+            try:
+                if tree is not None:
+                    grouping.remove_gone(tree, set(by_id))
+                    known = set(tree.all_members())
+                    new = [b for b in bms if b.id not in known]
+                    if len(new) > max(10, 0.3 * len(bms)):
+                        print(f"  {len(new)} new bookmarks is a lot: regrouping everything (--regroup forces this)")
+                        tree = None
+                    elif new:
+                        print(f"Filing {len(new)} new bookmark(s) into existing folders…")
+                        grouping.add_new(client, tree, new, by_id)
+                if tree is None:
+                    print(f"Grouping {len(bms)} bookmarks with {self.s.llm_model}…")
+                    tree = grouping.build(client, bms)
+                split = grouping.split_big(client, tree, by_id, self.s.folder_max)
+                if split:
+                    print(f"  split into subfolders: {', '.join(split)}")
+            finally:
                 client.close()
+        tree = grouping.prune(tree)
+        self.store.write_json("tree.json", {"tree": tree.to_dict()})
+        _print_tree(tree)
+        return tree
 
     # 5. export
 
-    def export(
-        self, tree: cluster.Node | None = None, related: dict | None = None, formats: tuple[str, ...] = ("fortress", "markdown")
-    ) -> dict:
+    def export(self, tree: Node | None = None, formats: tuple[str, ...] = ("fortress", "markdown", "html")) -> dict:
         if tree is None:
             saved = self.store.read_json("tree.json")
             if not saved:
                 raise SystemExit("No folders yet: run `tbm organize` first.")
-            tree = cluster.Node.from_dict(saved["tree"])
-            related = self.store.read_json("related.json") or {}
+            tree = Node.from_dict(saved["tree"])
         bms = self.store.all()
         in_tree = set(tree.all_members())
         missing = [b.id for b in bms if b.id not in in_tree]
         if missing:
             print(f"  {len(missing)} bookmark(s) aren't in the folder tree yet: run `tbm organize` to place them")
-        corpus = Corpus([b for b in bms if b.id in in_tree], tree, related or {})
+        corpus = Corpus([b for b in bms if b.id in in_tree], tree)
         out: dict = {}
         self.s.out_dir.mkdir(parents=True, exist_ok=True)
         if "fortress" in formats:
@@ -192,6 +161,9 @@ class Pipeline:
         if "markdown" in formats:
             out["markdown"] = write_markdown(corpus, self.store, self.s.out_dir / VAULT_DIR)
             print(f"Markdown vault: {out['markdown']['dir']}")
+        if "html" in formats:
+            out["html"] = write_html(corpus, self.store, self.s.out_dir / VAULT_DIR)
+            print(f"Browsable page: {out['html']['path']}")
         self.store.write_json("exported.json", sorted(in_tree))
         return out
 
@@ -229,29 +201,7 @@ class Pipeline:
             print(f"{k:>14}: {v}")
 
 
-def _prune(node: cluster.Node) -> cluster.Node:
-    """Drop emptied folders; a folder left with one child absorbs it (keeping its own id/name)."""
-    node.children = [_prune(c) for c in node.children if c.all_members()]
-    if len(node.children) == 1:
-        only = node.children[0]
-        node.children, node.members = only.children, only.members
-    return node
-
-
-def _dedupe(nodes: list[cluster.Node]) -> None:
-    seen: Counter = Counter()
-    for n in nodes:
-        seen[n.name.lower()] += 1
-        if seen[n.name.lower()] > 1:
-            n.name = f"{n.name} {seen[n.name.lower()]}"
-
-
-def _fallback_name(titles: list[str]) -> str:
-    words = Counter(w for t in titles for w in t.split() if len(w) > 4 and w[0].isupper())
-    return " ".join(w for w, _ in words.most_common(2)) or "Bookmarks"
-
-
-def _print_tree(node: cluster.Node, depth: int = 0) -> None:
+def _print_tree(node: Node, depth: int = 0) -> None:
     if depth == 0:
         print("Folders:")
     for c in node.children if not node.is_leaf else [node]:
@@ -261,11 +211,10 @@ def _print_tree(node: cluster.Node, depth: int = 0) -> None:
             _print_tree(c, depth + 1)
 
 
-def run_all(settings: Settings, *, refresh: bool = False, recluster: bool = False, skip_fetch: bool = False) -> dict:
+def run_all(settings: Settings, *, refresh: bool = False, regroup: bool = False, skip_fetch: bool = False) -> dict:
     p = Pipeline(settings)
     if not skip_fetch:
         p.fetch()
     p.enrich(refresh)
     p.digest()
-    tree, related = p.organize(recluster)
-    return p.export(tree, related)
+    return p.export(p.organize(regroup))

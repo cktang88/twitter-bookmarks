@@ -24,25 +24,6 @@ def page_guid(bookmark_id: str) -> str:
     return "{" + str(uuid.uuid5(NS, f"x-bookmark:{bookmark_id}")).upper() + "}"
 
 
-def page_link_mark(start: int, end: int, target_bookmark_id: str, title: str) -> dict:
-    guid = page_guid(target_bookmark_id)
-    return {
-        "start": start,
-        "end": end,
-        "type": "link",
-        "href": f"onenote:#page-id={guid}",
-        "onenote": {
-            "page_id": guid,
-            "section_id": None,
-            "object_id": None,
-            "object_ref": None,
-            "section_file": None,
-            "page_title": title,
-        },
-        "x_bookmark": target_bookmark_id,
-    }
-
-
 def url_marks(text: str, offset: int = 0) -> list[dict]:
     return [
         {"start": m.start() + offset, "end": m.end() + offset, "type": "link", "href": m.group(0)} for m in _URL_RE.finditer(text)
@@ -166,8 +147,8 @@ def _link_section(nb: NoteBuilder, link: Link, i: int) -> None:
     nb.paragraphs(body, f"link:{link.url}/text")
 
 
-def build_note(bm: Bookmark, titles: dict[str, str], related: list[str]) -> list[dict]:
-    """Blocks for ``bm``. ``titles`` maps bookmark id -> note title (for related links)."""
+def build_note(bm: Bookmark) -> list[dict]:
+    """Blocks for ``bm``. (No "Related" section: Fortress shows related notes itself.)"""
     nb = NoteBuilder(bm.id)
     d = bm.digest
     if d and d.summary:
@@ -217,16 +198,4 @@ def build_note(bm: Bookmark, titles: dict[str, str], related: list[str]) -> list
         nb.text("heading", "Links", "h:links", level=2, marks=[])
         for i, link in enumerate(bm.links):
             _link_section(nb, link, i)
-    rel = [r for r in related if r in titles]
-    if rel:
-        nb.text("heading", "Related", "h:related", level=2, marks=[])
-        for r in rel:
-            t = titles[r]
-            nb.text(
-                "list_item",
-                t,
-                f"related:{r}",
-                marks=[page_link_mark(0, len(t), r, t)],
-                list={"ordered": False, "style": "bullet", "marker": "•", "restart": None},
-            )
     return nb.blocks

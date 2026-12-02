@@ -1,8 +1,10 @@
 # twitter-bookmarks
 
-Turn your X bookmarks into an organized, searchable notebook — one note per bookmark,
-filed into folders that come from the content itself — and import it into
-[Fortress Notes](https://github.com/cktang88/fortress-notes) (or open it as an Obsidian vault).
+Turn your X bookmarks into an organized, searchable notebook for
+[Fortress Notes](https://github.com/cktang88/fortress-notes): one note per bookmark,
+filed into folders, with cross-cutting **kinds** (Books, Restaurants, Places to Visit…),
+**places** and **topics**. For anyone not using Fortress, the same notes come out as an
+Obsidian-style vault with a browsable `index.html`.
 
 ```bash
 uv sync
@@ -12,50 +14,80 @@ uv run tbm run                # fetch → enrich → summarize → organize → 
 
 Then in Fortress: **File › Import › From OneNote… › Import a file** and drop
 `out/x-bookmarks.fortress.zip`. (It's Fortress's manifest format, the one its OneNote
-importer reads; Fortress labels the notes as an import from that path.)
+importer reads; Fortress labels the notes as an import from that path.) Run it again
+later: re-importing refreshes notes in place and leaves notes you edited in Fortress alone.
 
-## What a note contains
+## What you get
 
-- A specific **title**, a short **summary** and **key points** (Claude Haiku 5.5 via
-  OpenRouter, which also reads attached pictures — screenshot-only posts get real summaries).
-- The **post**, or the whole **thread** if it was one — unrolled, with the bookmarked post
-  marked; if it was a reply, the posts it replies to; **quoted posts** (nested quotes too)
-  and **posts linked by URL**; **X Articles** in full.
-- **Pictures** (and video posters) stored in the note; Fortress OCRs them, so search finds
-  the text in screenshots.
-- The **readable text of every linked page** (web pages, PDFs), kept because links rot.
-- **Related notes** as real note links.
-- The post's date as the note's date, and its URL as the note's source.
+**Each note**: a specific title, summary and key points (Claude Haiku 5.5 via OpenRouter;
+it also reads attached pictures), then the post — or the whole **thread**, unrolled, with
+what it replies to, **quoted posts** (nested), **posts linked by URL**, **X Articles** in
+full, **pictures** (Fortress OCRs them, so search finds text in screenshots), and the
+**readable text of every linked page** and PDF, since links rot. The post's date is the
+note's date and its URL the note's source.
+
+**Folders**: each bookmark lives in one folder, designed from your collection.
+
+**Kinds, places, topics** — because one folder isn't enough (an AI book is also about the
+future; a building is architecture *and* aesthetics; you want "all books" whatever their
+folder, and "restaurants in Kyoto"):
+
+- **Kind** — what it is: Article, Paper, Book, Video, Podcast, Film & TV, Music, Tool,
+  Course, Restaurant, Place to Visit, Event, Product, Recipe, Person, Company, Game,
+  Artwork (or Post). Up to two (a restaurant worth a trip is both).
+- **Place** — "Barcelona, Spain", for restaurants, places to visit and events.
+- **Creator** — author, director, maker ("by Nick Bostrom"), written on the note.
+- **Topics** — 1-4 per note, cross-cutting, one name per subject across the collection
+  ("ML" and "Machine Learning" become one).
+
+Fortress has no tags (by design), so these are **hub notes** in an *Index* folder —
+*By kind* (Books, Restaurants…), *By place* (Barcelona, Spain…), *By topic* (AI, Future…) —
+each listing its bookmarks, and every note starts with a line linking its hubs:
+**Book** · by Nick Bostrom · AI · Future. In Fortress the hubs show up in each note's
+backlinks and in search; in the vault they are also front-matter tags (`kind/book`,
+`place/barcelona-spain`, `topic/ai`); in `index.html` they are filters.
+
+**Your corrections win.** Kinds, places and topics are automatic, but you can fix or add
+any of them (custom kinds too: "Gift Idea", "Wine"):
+
+```bash
+uv run tbm tag https://x.com/bookworm/status/123 --kind Book --kind "Gift Idea" --add-topic Recommendations
+uv run tbm tag 1860000000000007919 --place "Kyoto, Japan" --remove-topic Travel
+uv run tbm tags                # every kind/place/topic with counts
+uv run tbm export              # then re-import into Fortress
+```
+
+They're stored in `tags.toml` (edit it by hand if you prefer); the LLM never touches it.
 
 ## How it works
 
 | Stage | What happens |
 | --- | --- |
 | `fetch` | The bookmark list via [twitter-cli](https://github.com/public-clis/twitter-cli)'s client, using your browser's x.com cookies (no API key). X bookmark folders are recorded. |
-| `enrich` | For posts that are replies or have replies, the conversation is fetched and the author's own reply chain around the bookmarked post becomes the thread — from reply ids and author ids, not guessed from the text. Quote stubs are fetched (depth 3, cycle-safe); links are fetched in parallel and their text extracted (trafilatura, PDFs with pdfium); pictures are downloaded once, content-addressed. |
-| `digest` | One structured-output LLM call per bookmark (title, summary, key points), cached by a hash of its material — re-runs only summarize what changed. |
-| `organize` | Each bookmark is encoded by a late-interaction model ([mLateOn](https://huggingface.co/lightonai/mLateOn) via [PyLate](https://github.com/lightonai/pylate)): a vector per token, not one per note. Every pair is scored with ColBERT **MaxSim**, then corrected for hubness (CSLS) so long, generic notes don't look similar to everything. Folders are built top-down by spectral clustering on that similarity graph, choosing the number of folders per level by silhouette score; small groups fold into their nearest sibling; depth follows the data. The LLM names each level's folders together, so siblings get distinct names. |
-| `export` | A Fortress manifest zip and an Obsidian-style vault from the same notes. |
+| `enrich` | For posts that are replies or have replies, the conversation is fetched and the author's own reply chain around the bookmarked post becomes the thread — from reply ids and author ids, not guessed from the text. Quote stubs are fetched (depth 3, cycle-safe); links are fetched in parallel and their text extracted (trafilatura, with HTML whitespace normalized; PDFs with pdfium, reflowed); pictures are downloaded once, content-addressed. |
+| `digest` | One structured-output LLM call per bookmark: title, summary, key points, kinds, places, creator, topics. Cached by a hash of its material — re-runs only summarize what changed. |
+| `organize` | Folders from two LLM passes over titles + summaries: design a structure sized to the collection, then file bookmarks into it in batches (schema-checked; misses retried, else *Unsorted*); oversized folders get subfolders. **The author is a signal**: most accounts — companies, projects, single-topic people — post about the same thing, so the model sees per-author counts and, when filing, where each author's other bookmarks went (personal accounts that post about everything follow the content). New bookmarks go into existing folders; `--regroup` starts over. Topics and places are canonicalized across the collection. |
+| `export` | Fortress manifest zip; Markdown vault; `index.html`. |
 | `unbookmark` | Only when you ask: removes exported bookmarks from X (`--yes` to actually do it). |
 
 Every stage is idempotent and resumable (atomic writes; per-bookmark state in `.cache/`).
-On later runs, **new bookmarks are filed into the existing folders** (most similar folder)
-instead of reshuffling everything; `tbm run --recluster` rebuilds the tree. Re-importing
-into Fortress refreshes notes in place — stable page and block ids — and leaves notes you
-edited in Fortress alone.
+No embedding model ships here: Fortress does its own late-interaction (ColBERT) search and
+related notes once imported. Without an API key everything still runs; titles fall back to
+the post text and folders to your X bookmark folders and prolific authors.
 
 ## Commands
 
 ```bash
-uv run tbm run [--recluster] [--refresh] [--no-fetch]
-uv run tbm fetch | enrich [--refresh] | digest [--redo] | organize [--recluster]
-uv run tbm export [--format fortress|markdown|both]
+uv run tbm run [--regroup] [--refresh] [--no-fetch]
+uv run tbm fetch | enrich [--refresh] | digest [--redo] | organize [--regroup]
+uv run tbm export [--format fortress|markdown|html|all]
+uv run tbm tag REF... [--kind K]... [--place P]... [--add-topic T]... [--remove-topic T]... [--clear]
+uv run tbm tags | status
 uv run tbm unbookmark [--yes]
-uv run tbm status
 ```
 
-Settings are in [`.env.example`](.env.example) (LLM model — e.g. `typesafe/jev-router` —,
-embedding model, folder sizes, paths).
+Settings are in [`.env.example`](.env.example): the LLM (`anthropic/claude-haiku-5.5` by
+default; `typesafe/jev-router` lets OpenRouter pick per request), folder size, paths.
 
 ## Tests
 
@@ -65,17 +97,18 @@ uv run python tests/e2e.py                                # whole pipeline on a 
 uv run python tests/e2e.py --fortress ../fortress-notes   # …and import into a real Fortress backend
 ```
 
-The end-to-end test runs everything for real except X itself: 39 fixture bookmarks in
+The end-to-end test runs everything for real except X itself: 47 fixture bookmarks in
 twitter-cli's JSON shape (threads, replies, nested and stub quotes, an X Article, PDFs,
-screenshots, a video, links that fail). With `--fortress` it starts a Fortress backend on a
-scratch folder, imports the export, checks folders, links and text coverage, re-imports it
-(nothing changes), adds new bookmarks (filed into the right folders, the rest refreshed in
-place) and searches Fortress for text that only appears in a screenshot.
+screenshots, a video, failing links, books, a film, restaurants, places to visit). It checks
+folders (same-topic notes together, a single-topic author's bookmarks together), facets
+(the Books hub spans folders, the AI book is also about the future, Barcelona's hub has both
+Gaudí sights, a manual custom kind gets its own hub), then imports into a Fortress backend
+on a scratch folder: hubs and links resolve, a re-import changes nothing, new bookmarks are
+filed into the right folders, and Fortress search finds text that only appears in a
+screenshot.
 
 ## Notes
 
-- First fetch makes one X request per bookmark that is or could be part of a thread;
+- The first fetch makes one X request per bookmark that is or could be part of a thread;
   twitter-cli paces requests (≈2.5 s each), so a large first run takes a while. Later runs
   only do new bookmarks.
-- `sentence-transformers` stays at PyLate's pin (5.3.0): newer releases load mLateOn's
-  projection layers incorrectly. Everything else is on current releases.

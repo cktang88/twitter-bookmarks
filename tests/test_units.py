@@ -199,3 +199,70 @@ def test_note_blocks_and_fortress_manifest(tmp_path: Path):
     first = next(i for i in data["items"] if i["id"] == "1")
     assert first["thumb"] == f"assets/{asset}" and (tmp_path / "vault" / first["thumb"]).exists()
     assert first["note"] == "Folder A/First note.md" and (tmp_path / "vault" / first["note"]).exists()
+
+
+def _fbm(i, title, kinds, topics, places=(), creator="", handle="x"):
+    post = P(str(i), handle, title)
+    d = Digest(title=title, summary=title, kinds=list(kinds), topics=list(topics), places=list(places), creator=creator)
+    return Bookmark(id=str(i), post=post, thread=[post], digest=d, enriched=True)
+
+
+def test_facets_hubs_overrides_and_export(tmp_path: Path):
+    from tbm import facets as fm
+    from tbm import tags as tm
+
+    bms = [
+        _fbm(1, "Superintelligence", ["Book"], ["AI", "future"], creator="Nick Bostrom"),
+        _fbm(2, "GEB", ["Book"], ["Computing"]),
+        _fbm(3, "Sagrada Familia", ["Place to Visit"], ["Architecture", "Aesthetics"], ["Barcelona"]),
+        _fbm(4, "Park Guell", ["Place to Visit", "Post"], ["Architecture"], ["Barcelona, Spain"]),
+        _fbm(5, "A joke", ["Post"], ["Humor"]),
+    ]
+    mapping = fm.canonicalize(None, fm.topic_counts(bms), {"future": "Future"})
+    mapping = fm.canonicalize(None, fm.place_counts(bms), {**mapping, "place:barcelona": "Barcelona, Spain"}, prefix="place:")
+    path = tmp_path / "tags.toml"
+    tm.save(
+        path,
+        {
+            "2": tm.Override(kinds=["Book", "Gift Idea"], add_topics=["Recommendations"]),
+            "5": tm.Override(remove_topics=["Humor"]),
+        },
+        {"2": "@x · GEB\nsecond line"},
+    )
+    overrides = tm.load(path)
+    assert overrides["2"].kinds == ["Book", "Gift Idea"] and overrides["5"].remove_topics == ["Humor"]
+    f = fm.build(bms, mapping, overrides)
+
+    assert sorted(f.hubs["kind:book"].members) == ["1", "2"] and f.hubs["kind:book"].label == "Books"
+    assert f.hubs["kind:gift-idea"].members == ["2"]  # custom kind from tags.toml
+    assert "kind:post" not in f.hubs and f.kinds["4"] == ["Place to Visit"] and f.kinds["5"] == ["Post"]
+    assert sorted(f.hubs["place:barcelona-spain"].members) == ["3", "4"]  # "Barcelona" canonicalized
+    assert f.topics["1"] == ["AI", "Future"]
+    assert "topic:ai" not in f.hubs  # a topic needs 2 bookmarks…
+    assert "topic:recommendations" in f.hubs  # …unless you added it by hand
+    assert sorted(f.hubs["topic:architecture"].members) == ["3", "4"]
+    assert f.topics["5"] == [] and f.creator["1"] == "Nick Bostrom"
+
+    tree = grouping.Node(
+        "r", "", children=[grouping.Node("a", "Reading", ["1", "2", "5"]), grouping.Node("b", "Travel", ["3", "4"])]
+    )
+    corpus = Corpus(bms, tree, f)
+    line = corpus.notes["1"][0]
+    assert (
+        line["text"] == "Book · by Nick Bostrom · AI · Future"
+        and line["marks"][0]["onenote"]["page_id"] == f.hubs["kind:book"].guid
+    )
+    assert corpus.notes["3"][0]["text"] == "Place to Visit · Barcelona, Spain · Architecture · Aesthetics"
+    store = Store(tmp_path / "cache")
+    write_fortress(corpus, store, tmp_path / "x.zip", "X Bookmarks")
+    with zipfile.ZipFile(tmp_path / "x.zip") as z:
+        m = json.loads(z.read("manifest.json"))
+    index = m["notebooks"][0]["children"][-1]
+    assert index["name"] == "Index" and [c["name"] for c in index["children"]] == ["By kind", "By place", "By topic"]
+    books = next(p for p in index["children"][0]["pages"] if p["title"] == "Books")
+    linked = {mk["onenote"]["page_id"] for b in books["items"][0]["blocks"] for mk in b.get("marks", []) if mk["type"] == "link"}
+    assert linked == {page_guid("1"), page_guid("2")}
+    write_markdown(corpus, store, tmp_path / "vault")
+    md = (tmp_path / "vault" / "Travel" / "Sagrada Familia.md").read_text()
+    assert '"kind/place-to-visit"' in md and '"place/barcelona-spain"' in md and "[[Barcelona, Spain]]" in md
+    assert (tmp_path / "vault" / "Index" / "By place" / "Barcelona, Spain.md").exists()

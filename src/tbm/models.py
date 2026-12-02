@@ -58,6 +58,10 @@ class Digest(BaseModel):
     title: str
     summary: str
     key_points: list[str] = Field(default_factory=list)
+    kinds: list[str] = Field(default_factory=list)  # 0-2 of llm.KINDS: Book, Restaurant, Place to Visit, ...
+    places: list[str] = Field(default_factory=list)  # "Barcelona, Spain" / "Japan" — where it is, if anywhere
+    creator: str = ""  # author / director / maker / company behind the thing
+    topics: list[str] = Field(default_factory=list)  # 1-4 subject areas, raw (canonicalized in facets.py)
     model: str = ""
     input_hash: str = ""
 

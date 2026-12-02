@@ -27,6 +27,12 @@ nav h1 { font-size: 15px; margin: 0 8px 12px; }
 .f.on { background: var(--sel); font-weight: 600; }
 .f .n { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 .sub { margin-left: 12px; }
+nav h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 8px 6px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px; }
+.tag { background: var(--chip); border-radius: 999px; padding: 2px 9px; font-size: 12.5px; cursor: pointer; user-select: none; }
+.tag.on { background: var(--accent); color: var(--panel); }
+.tag .n { opacity: .65; margin-left: 4px; }
+.kind { font-weight: 600; color: var(--ink); }
 main { padding: 16px 20px 40px; min-width: 0; }
 .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 .bar input { flex: 1; min-width: 200px; font: inherit; padding: 9px 12px; border-radius: 8px;
@@ -55,7 +61,7 @@ details ul { margin: 6px 0 0; padding-left: 18px; }
 </head>
 <body>
 <div class="app">
-  <nav><h1>__TITLE__</h1><div id="tree"></div></nav>
+  <nav><h1>__TITLE__</h1><div id="tree"></div><div id="facets"></div></nav>
   <main>
     <div class="bar"><input id="q" type="search" placeholder="Search titles, summaries, authors, post text…" autofocus><span class="count" id="count"></span></div>
     <div class="grid" id="grid"></div>
@@ -65,7 +71,7 @@ details ul { margin: 6px 0 0; padding-left: 18px; }
 <script>
 const DATA = JSON.parse(document.getElementById("data").textContent);
 const byId = Object.fromEntries(DATA.items.map(i => [i.id, i]));
-let folder = "", query = "";
+let folder = "", query = "", facet = null;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ids = n => n.ids || n.children.flatMap(ids);
 
@@ -79,12 +85,23 @@ function renderTree() {
   };
   el.innerHTML = row(DATA.tree, 0);
   el.querySelectorAll(".f").forEach(f => f.onclick = () => { folder = f.dataset.path; render(); });
+  const fe = document.getElementById("facets");
+  fe.innerHTML = ["Kinds", "Places", "Topics"].map(g => {
+    const hs = DATA.facets.filter(h => h.group === g);
+    return hs.length ? `<h2>${g}</h2><div class="tags">${hs.map(h => `<span class="tag${facet && facet.key === h.key ? " on" : ""}" data-key="${esc(h.key)}">${esc(h.label)}<span class="n">${h.ids.length}</span></span>`).join("")}</div>` : "";
+  }).join("");
+  fe.querySelectorAll(".tag").forEach(t => t.onclick = () => {
+    const h = DATA.facets.find(x => x.key === t.dataset.key);
+    facet = facet && facet.key === h.key ? null : { key: h.key, ids: new Set(h.ids) };
+    render();
+  });
 }
 
 function matches(i) {
   if (folder && !(i.folder === folder || i.folder.startsWith(folder + " › "))) return false;
+  if (facet && !facet.ids.has(i.id)) return false;
   if (!query) return true;
-  const hay = [i.title, i.summary, i.points.join(" "), "@" + i.author, i.name, i.text, i.folder].join(" ").toLowerCase();
+  const hay = [i.title, i.summary, i.points.join(" "), "@" + i.author, i.name, i.text, i.folder, i.kinds.join(" "), i.topics.join(" "), i.places.join(" "), i.creator].join(" ").toLowerCase();
   return query.split(/\s+/).every(w => hay.includes(w));
 }
 
@@ -95,7 +112,7 @@ function card(i) {
     ${i.thumb ? `<img loading="lazy" src="${esc(i.thumb)}" alt="">` : ""}
     <div class="body">
       <div class="title">${esc(i.title)}</div>
-      <div class="meta">@${esc(i.author)} · ${esc(i.date)}${i.thread > 1 ? ` · <span class="chip">thread of ${i.thread}</span>` : ""}${folder ? "" : ` · <span class="chip">${esc(i.folder)}</span>`}</div>
+      <div class="meta">${i.kinds.length ? `<span class="kind">${esc(i.kinds.join(", "))}</span> · ` : ""}${i.creator ? `by ${esc(i.creator)} · ` : ""}${i.places.length ? `📍 ${esc(i.places.join("; "))} · ` : ""}${i.topics.length ? esc(i.topics.join(", ")) + " · " : ""}@${esc(i.author)} · ${esc(i.date)}${i.thread > 1 ? ` · <span class="chip">thread of ${i.thread}</span>` : ""}${folder ? "" : ` · <span class="chip">${esc(i.folder)}</span>`}</div>
       <div class="sum">${esc(i.summary)}</div>
       ${pts}
       <div class="links"><a href="${esc(i.url)}" target="_blank" rel="noopener">View on X</a>${i.note ? `<a href="${esc(encodeURI(i.note))}">Note</a>` : ""}${links}</div>

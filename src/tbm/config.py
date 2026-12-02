@@ -28,6 +28,7 @@ class Settings:
     folder_max: int = 30  # a folder with more bookmarks than this gets subfolders
     notebook_name: str = "X Bookmarks"
     fixture: Path | None = None  # offline source (tests, demos)
+    tags_file: Path = Path("tags.toml")  # your manual kinds/places/topics (see tags.py)
 
     @classmethod
     def load(cls) -> Settings:
@@ -44,4 +45,5 @@ class Settings:
             folder_max=_int("FOLDER_MAX_NOTES", 30),
             notebook_name=os.environ.get("NOTEBOOK_NAME", "").strip() or "X Bookmarks",
             fixture=Path(fixture) if fixture else None,
+            tags_file=Path(os.environ.get("TBM_TAGS_FILE", "tags.toml")),
         )

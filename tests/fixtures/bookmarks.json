@@ -1031,6 +1031,206 @@
   },
   {
    "id": "1860000000000380112",
+   "text": "Finally read Bostrom's Superintelligence. Dated in places but the core argument about control still lands — essential if you think about where AI is heading https://t.co/b1",
+   "author": {
+    "id": "555006",
+    "name": "Book Worm",
+    "screenName": "bookworm"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 21:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/Superintelligence:_Paths,_Dangers,_Strategies"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000380112"
+  },
+  {
+   "id": "1860000000000388031",
+   "text": "Gödel, Escher, Bach is the book that made me want to study computer science. Strange loops, formal systems, and canons https://t.co/b2",
+   "author": {
+    "id": "555006",
+    "name": "Book Worm",
+    "screenName": "bookworm"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 15:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/G%C3%B6del,_Escher,_Bach"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000388031"
+  },
+  {
+   "id": "1860000000000395950",
+   "text": "Arrival is still the best film about language and time. Villeneuve at his best https://t.co/b3",
+   "author": {
+    "id": "555009",
+    "name": "Cinephile",
+    "screenName": "cinephile"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Tue Nov 17 09:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/Arrival_(film)"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000395950"
+  },
+  {
+   "id": "1860000000000403869",
+   "text": "Noma in Copenhagen: worth booking months ahead. New Nordic, foraged everything https://t.co/b4",
+   "author": {
+    "id": "555007",
+    "name": "Foodie Travels",
+    "screenName": "foodie_travels"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 13:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/Noma_(restaurant)"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000403869"
+  },
+  {
+   "id": "1860000000000411788",
+   "text": "El Celler de Can Roca in Girona — the Roca brothers' tasting menu was the best meal of my life https://t.co/b5",
+   "author": {
+    "id": "555007",
+    "name": "Foodie Travels",
+    "screenName": "foodie_travels"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Wed Nov 18 07:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/El_Celler_de_Can_Roca"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000411788"
+  },
+  {
+   "id": "1860000000000419707",
+   "text": "Gaudí's Sagrada Família in Barcelona: go early, the light through the stained glass is unreal https://t.co/b6",
+   "author": {
+    "id": "555008",
+    "name": "Architecture Daily",
+    "screenName": "archdaily_like"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Thu Nov 19 01:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/Sagrada_Fam%C3%ADlia"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000419707"
+  },
+  {
+   "id": "1860000000000427626",
+   "text": "Park Güell, Barcelona — Gaudí's mosaics and serpentine bench, best at sunset https://t.co/b7",
+   "author": {
+    "id": "555008",
+    "name": "Architecture Daily",
+    "screenName": "archdaily_like"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Tue Nov 17 19:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/Park_G%C3%BCell"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000427626"
+  },
+  {
+   "id": "1860000000000435545",
+   "text": "Louis Kahn's Salk Institute: concrete, a channel of water, and the Pacific. Pure geometry and light https://t.co/b8",
+   "author": {
+    "id": "555008",
+    "name": "Architecture Daily",
+    "screenName": "archdaily_like"
+   },
+   "metrics": {
+    "likes": 100,
+    "retweets": 10,
+    "replies": 0,
+    "quotes": 1,
+    "views": 5000,
+    "bookmarks": 50
+   },
+   "createdAt": "Mon Nov 16 13:00:00 +0000 2026",
+   "media": [],
+   "urls": [
+    "https://en.wikipedia.org/wiki/Salk_Institute_for_Biological_Studies"
+   ],
+   "isRetweet": false,
+   "lang": "en",
+   "conversationId": "1860000000000435545"
+  },
+  {
+   "id": "1860000000000443464",
    "text": "Startups take off when founders talk to users every single week. Not a survey — a conversation.",
    "author": {
     "id": "183749519",
@@ -1050,7 +1250,7 @@
    "urls": [],
    "isRetweet": true,
    "lang": "en",
-   "conversationId": "1860000000000380112",
+   "conversationId": "1860000000000443464",
    "retweetedBy": "sivers"
   }
  ],

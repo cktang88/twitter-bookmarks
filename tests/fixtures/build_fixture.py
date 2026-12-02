@@ -35,6 +35,10 @@ _people = {
     "aphyr": ("Kyle Kingsbury", "15018289"),
     "sivers": ("Derek Sivers", "2206131"),
     "danluu": ("Dan Luu", "555005"),
+    "bookworm": ("Book Worm", "555006"),
+    "foodie_travels": ("Foodie Travels", "555007"),
+    "archdaily_like": ("Architecture Daily", "555008"),
+    "cinephile": ("Cinephile", "555009"),
     "dbrand": ("dbrand", "555004"),
     "you": ("You", "1"),
 }
@@ -489,6 +493,73 @@ def build() -> dict:
                     "durationMs": 42000,
                 }
             ],
+        )
+    )
+
+    # --- Books, film, restaurants, places to visit: kinds that cut across folders ----------
+    W = "https://en.wikipedia.org/wiki/"
+    bms.append(
+        t(
+            "bookworm",
+            "Finally read Bostrom's Superintelligence. Dated in places but the core argument about control still lands — essential if you think about where AI is heading https://t.co/b1",
+            18,
+            urls=[W + "Superintelligence:_Paths,_Dangers,_Strategies"],
+        )
+    )
+    bms.append(
+        t(
+            "bookworm",
+            "Gödel, Escher, Bach is the book that made me want to study computer science. Strange loops, formal systems, and canons https://t.co/b2",
+            48,
+            urls=[W + "G%C3%B6del,_Escher,_Bach"],
+        )
+    )
+    bms.append(
+        t(
+            "cinephile",
+            "Arrival is still the best film about language and time. Villeneuve at his best https://t.co/b3",
+            78,
+            urls=[W + "Arrival_(film)"],
+        )
+    )
+    bms.append(
+        t(
+            "foodie_travels",
+            "Noma in Copenhagen: worth booking months ahead. New Nordic, foraged everything https://t.co/b4",
+            26,
+            urls=[W + "Noma_(restaurant)"],
+        )
+    )
+    bms.append(
+        t(
+            "foodie_travels",
+            "El Celler de Can Roca in Girona — the Roca brothers' tasting menu was the best meal of my life https://t.co/b5",
+            56,
+            urls=[W + "El_Celler_de_Can_Roca"],
+        )
+    )
+    bms.append(
+        t(
+            "archdaily_like",
+            "Gaudí's Sagrada Família in Barcelona: go early, the light through the stained glass is unreal https://t.co/b6",
+            38,
+            urls=[W + "Sagrada_Fam%C3%ADlia"],
+        )
+    )
+    bms.append(
+        t(
+            "archdaily_like",
+            "Park Güell, Barcelona — Gaudí's mosaics and serpentine bench, best at sunset https://t.co/b7",
+            68,
+            urls=[W + "Park_G%C3%BCell"],
+        )
+    )
+    bms.append(
+        t(
+            "archdaily_like",
+            "Louis Kahn's Salk Institute: concrete, a channel of water, and the Pacific. Pure geometry and light https://t.co/b8",
+            98,
+            urls=[W + "Salk_Institute_for_Biological_Studies"],
         )
     )
 

@@ -7,3 +7,4 @@ out/
 notes/
 .pytest_cache/
 .ruff_cache/
+tags.toml

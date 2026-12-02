@@ -52,7 +52,12 @@ def free_port() -> int:
 
 
 def run_pipeline(work: Path, fixture: Path, **kw):
-    os.environ.update(TBM_FIXTURE=str(fixture), TBM_CACHE_DIR=str(work / "cache"), TBM_OUT_DIR=str(work / "out"))
+    os.environ.update(
+        TBM_FIXTURE=str(fixture),
+        TBM_CACHE_DIR=str(work / "cache"),
+        TBM_OUT_DIR=str(work / "out"),
+        TBM_TAGS_FILE=str(work / "tags.toml"),
+    )
     from tbm.config import Settings
     from tbm.pipeline import run_all
 
@@ -229,10 +234,52 @@ def main() -> int:
     )
     print(f"     unsorted: {sum(1 for leaf in leaves if leaf['name'] == 'Unsorted' for _ in leaf['members'])}")
     zip_path = Path(out["fortress"]["path"])
-    check(zip_path.exists() and out["fortress"]["pages"] == n, "Fortress import file written")
-    check(len(list((work / "out" / "vault").rglob("*.md"))) == n, "Markdown vault written")
+    check(zip_path.exists() and out["fortress"]["pages"] > n, "Fortress import file written (notes + hub notes)")
+    check(len([p for p in (work / "out" / "vault").rglob("*.md") if "Index" not in p.parts]) == n, "Markdown vault written")
     html = (work / "out" / "vault" / "index.html").read_text()
     check(html.count('"id":') >= n and "</script>" in html, "browsable index.html written")
+
+    print("== 1b. kinds, places, topics (facets) and manual tags")
+    from tbm.config import Settings
+    from tbm.pipeline import Pipeline
+
+    pipe = Pipeline(Settings.load())
+    fac = pipe.facets(list(bms.values()))
+
+    def find(word: str) -> str:
+        return next(b.id for b in bms.values() if word.lower() in b.digest.title.lower())
+
+    def hub(key: str):
+        return fac.hubs.get(key)
+
+    sup, geb, salk = find("Superintelligence"), find("Gödel"), find("Salk")
+    books = hub("kind:book")
+    check(books is not None and {sup, geb} <= set(books.members), "Books hub has both books")
+    print(f"     (the books live in folders '{folder_of[sup]}' and '{folder_of[geb]}')")
+    tsup = [t.lower() for t in fac.topics[sup]]
+    check(
+        any("ai" in t.split() or "artificial" in t for t in tsup) and any("future" in t or "risk" in t for t in tsup),
+        f"an AI book is also about the future: {fac.topics[sup]}",
+    )
+    check("bostrom" in fac.creator[sup].lower(), f"creator recorded: {fac.creator[sup]}")
+    rest = hub("kind:restaurant")
+    check(rest is not None and {find("Noma"), find("Can Roca")} <= set(rest.members), "Restaurants hub")
+    bcn = next((h for h in fac.hubs.values() if h.group == "Places" and "barcelona" in h.label.lower()), None)
+    check(
+        bcn is not None and {find("Sagrada"), find("Güell")} <= set(bcn.members),
+        f"place hub '{bcn.label if bcn else '?'}' has both Gaudí sights",
+    )
+    visit = hub("kind:place-to-visit")
+    check(visit is not None and find("Sagrada") in visit.members, "Places to Visit hub")
+    check(any("architecture" in t.lower() for t in fac.topics[salk]), f"Salk Institute topics: {fac.topics[salk]}")
+    pipe.tag([geb], kinds=["Book", "Gift Idea"], places=None, add=["Recommendations"], remove=[], clear=False)
+    fac = pipe.facets(list(bms.values()))
+    check(fac.kinds[geb] == ["Book", "Gift Idea"] and "kind:gift-idea" in fac.hubs, "manual custom kind gets its own hub")
+    check("topic:recommendations" in fac.hubs and geb in fac.hubs["topic:recommendations"].members, "manual topic added")
+    out = pipe.export()
+    note = next((work / "out" / "vault").rglob("Gödel*.md")).read_text()
+    check("kind/gift-idea" in note and "[[Gift Idea]]" in note, "manual tags in the Markdown note (tag + hub link)")
+    check((work / "out" / "vault" / "Index" / "By kind" / "Books.md").exists(), "hub notes in the vault")
 
     print("== 2. second run: nothing new, nothing redone")
     digests = {b.id: b.digest.model_dump() for b in bms.values()}
@@ -253,23 +300,35 @@ def main() -> int:
             shutil.copyfile(zip_path, first_zip)
             res = fortress.import_zip(first_zip)
             nb = res["notebooks"][0]
+            total = res["pages_total"]  # bookmarks + hub notes
+            hubs_n = total - n
+            check(hubs_n > 5, f"{hubs_n} hub notes (kinds, places, topics)")
             check(
-                nb["pages_created"] == n and not nb["warnings"] and not nb["failed_sections"], f"{n} notes created, no warnings"
+                nb["pages_created"] == total and not nb["warnings"] and not nb["failed_sections"],
+                f"{n} notes created, no warnings",
             )
             check(not nb["low_coverage_pages"], "all text imported (coverage check)")
             check(not res["links"]["unresolved"], "no unresolved links")
             nav = fortress.tree()
             docs = list(flat_docs(nav))
-            check(len(docs) == n, "every note is in the folder tree")
+            check(len(docs) == total, "every note is in the folder tree")
+            index = [(p, d) for p, d in docs if "Index" in p]
             check(
-                {p[-1] for p, _ in docs if len(p) > 1} == {leaf["name"] for leaf in leaves},
+                {p[-1] for p, _ in index} == {"By kind", "By place", "By topic"} and any(d["title"] == "Books" for _, d in index),
+                "Index › By kind / By place / By topic hubs in Fortress",
+            )
+            books_doc = next(d["doc"] for _, d in index if d["title"] == "Books")
+            books_md = fortress.http.get(f"/api/block-documents/{books_doc}/markdown").text
+            check("Superintelligence" in books_md and "[[" in books_md, "the Books hub links its notes")
+            check(
+                {p[-1] for p, _ in docs if len(p) > 1 and "Index" not in p} == {leaf["name"] for leaf in leaves},
                 "Fortress folders match the grouping",
             )
             md = fortress.http.get(f"/api/block-documents/{docs[0][1]['doc']}/markdown").text
             check("source: https://x.com/" in md and "View on X" in md, "note has its source URL and the post")
 
             res = fortress.import_zip(first_zip)
-            check(res["notebooks"][0]["pages_unchanged"] == n, "re-import of the same export changes nothing")
+            check(res["notebooks"][0]["pages_unchanged"] == total, "re-import of the same export changes nothing")
 
             print("== 4. new bookmarks arrive")
             more = extra_fixture(work)
@@ -292,8 +351,11 @@ def main() -> int:
             check(cook == folder_of[cook_peer], f"new cooking bookmark filed under '{cook}'")
             res = fortress.import_zip(Path(out2["fortress"]["path"]))
             nb = res["notebooks"][0]
-            check(nb["pages_created"] == 2, "2 new notes created")
-            check(nb["pages_created"] + nb["pages_updated"] + nb["pages_unchanged"] == n + 2, "the rest refreshed in place")
+            check(nb["pages_created"] >= 2, f"{nb['pages_created']} new notes created (2 bookmarks + any new hubs)")
+            check(
+                nb["pages_created"] + nb["pages_updated"] + nb["pages_unchanged"] == res["pages_total"],
+                "the rest refreshed in place",
+            )
 
             if os.environ.get("E2E_FORTRESS_EMBEDDINGS", "true") == "true":
                 print("== 5. Fortress search finds bookmark content (incl. text read from a screenshot)")

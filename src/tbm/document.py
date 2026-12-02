@@ -13,6 +13,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 
+from .facets import Hub
 from .models import Bookmark, Link, Post
 
 NS = uuid.UUID("5d0a1c2e-7c55-4b1e-9a43-2f1f0b7c3a11")
@@ -22,6 +23,26 @@ MAX_LINK_TEXT = 15_000
 
 def page_guid(bookmark_id: str) -> str:
     return "{" + str(uuid.uuid5(NS, f"x-bookmark:{bookmark_id}")).upper() + "}"
+
+
+def note_link(start: int, end: int, guid: str, title: str, ref: str) -> dict:
+    """A link to another page of the export (Fortress turns it into a note link).
+    ``note_ref`` (bookmark id or hub key) lets the Markdown writer make a wikilink."""
+    return {
+        "start": start,
+        "end": end,
+        "type": "link",
+        "href": f"onenote:#page-id={guid}",
+        "onenote": {
+            "page_id": guid,
+            "section_id": None,
+            "object_id": None,
+            "object_ref": None,
+            "section_file": None,
+            "page_title": title,
+        },
+        "note_ref": ref,
+    }
 
 
 def url_marks(text: str, offset: int = 0) -> list[dict]:
@@ -147,9 +168,58 @@ def _link_section(nb: NoteBuilder, link: Link, i: int) -> None:
     nb.paragraphs(body, f"link:{link.url}/text")
 
 
-def build_note(bm: Bookmark) -> list[dict]:
+def facet_line(nb: NoteBuilder, hubs: list[Hub], creator: str = "", other_topics: list[str] | None = None) -> None:
+    """ "Book · by Nick Bostrom · AI · Future": kinds (bold), creator, places, topics —
+    each kind/place/topic links to its hub note."""
+    parts: list[tuple[str, Hub | None]] = [(h.short or h.label, h) for h in hubs if h.group == "Kinds"]
+    if creator:
+        parts.append((f"by {creator}", None))
+    parts += [(h.short or h.label, h) for h in hubs if h.group != "Kinds"]
+    parts += [(t, None) for t in other_topics or []]  # too rare for a hub, still searchable
+    if not parts:
+        return
+    text, marks = "", []
+    for i, (label, h) in enumerate(parts):
+        if i:
+            text += " · "
+        start = len(text)
+        text += label
+        if h is not None:
+            marks.append(note_link(start, len(text), h.guid, h.label, h.key))
+            if h.group == "Kinds":
+                marks.append({"start": start, "end": len(text), "type": "bold"})
+    nb.text("paragraph", text, "facets", marks=marks)
+
+
+def build_hub(hub: Hub, bms: list[Bookmark], titles: dict[str, str], folders: dict[str, str]) -> list[dict]:
+    """A hub note: every bookmark with this kind/topic, newest first, linked."""
+    nb = NoteBuilder(hub.key)
+    what = "kind" if hub.group == "Kinds" else "topic"
+    nb.text(
+        "paragraph",
+        f"{len(bms)} bookmark{'s' if len(bms) != 1 else ''} with the {what} {hub.label}, newest first.",
+        "intro",
+        marks=[],
+    )
+    for b in sorted(bms, key=lambda b: b.post.created_at, reverse=True):
+        title = titles[b.id]
+        tail = f" — @{b.post.handle}" + (f" · {folders[b.id]}" if folders.get(b.id) else "")
+        nb.text(
+            "list_item",
+            title + tail,
+            f"item:{b.id}",
+            marks=[note_link(0, len(title), page_guid(b.id), title, b.id)],
+            list={"ordered": False, "style": "bullet", "marker": "•", "restart": None},
+        )
+    return nb.blocks
+
+
+def build_note(
+    bm: Bookmark, hubs: list[Hub] | None = None, creator: str = "", other_topics: list[str] | None = None
+) -> list[dict]:
     """Blocks for ``bm``. (No "Related" section: Fortress shows related notes itself.)"""
     nb = NoteBuilder(bm.id)
+    facet_line(nb, hubs or [], creator, other_topics)
     d = bm.digest
     if d and d.summary:
         nb.text("paragraph", d.summary, "summary", marks=[])

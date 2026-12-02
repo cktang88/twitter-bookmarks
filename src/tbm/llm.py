@@ -24,7 +24,30 @@ from .models import Bookmark, Digest, Post
 API = "https://openrouter.ai/api/v1/chat/completions"
 MAX_IMAGES = 4
 MAX_PROMPT_CHARS = 60_000
-DIGEST_VERSION = "1"
+DIGEST_VERSION = "3"
+# What a bookmark *is* (or points to). Cross-cutting: a book about AI is a Book in the
+# "AI" folder, and "all books" is one click away (facets.py).
+KINDS = [
+    "Post",
+    "Article",
+    "Paper",
+    "Book",
+    "Video",
+    "Podcast",
+    "Film & TV",
+    "Tool",
+    "Course",
+    "Restaurant",
+    "Place to Visit",
+    "Product",
+    "Recipe",
+    "Person",
+    "Company",
+    "Music",
+    "Game",
+    "Artwork",
+    "Event",
+]
 
 
 class LLMError(RuntimeError):
@@ -157,6 +180,24 @@ attached pictures and the text of linked pages), write:
 - summary: 1-3 plain sentences on what this is and why it is worth keeping.
 - key_points: 0-6 short, concrete takeaways (facts, numbers, techniques, names).
   Empty for a joke, a meme or a one-line opinion.
+- kinds: 1-2 labels for what the saved thing is or points to:
+  "Book" (a post recommending a book), "Film & TV" (a movie or show), "Restaurant"
+  (somewhere to eat or drink), "Place to Visit" (a city, building, park, museum,
+  trip idea), "Paper" (research), "Tool" (software, a library, an app), "Article"
+  (a blog post or essay), "Video", "Podcast", "Course", "Product", "Recipe",
+  "Person", "Company", "Music", "Game", "Artwork", "Event"; "Post" when the value is the post
+  itself (an opinion, tip, thread, joke, screenshot). Two only when both are true
+  (a restaurant in a city worth a trip: ["Restaurant", "Place to Visit"]).
+- places: where the thing is, when it is somewhere specific (restaurants, places
+  to visit, events, a city guide): "City, Country" (e.g. "Barcelona, Spain"), or
+  just the country/region for something country-wide. Empty otherwise.
+- creator: who made it, for a book/film/show/paper/music/tool/product/course
+  (author, director, artist, maker or company, as commonly credited). Empty if
+  unknown or not applicable; never guess.
+- topics: 1-4 subject areas someone would browse by, broadest useful level first,
+  including cross-cutting angles: a book on AI risk -> ["AI", "Future"]; a photo
+  of a brutalist library -> ["Architecture", "Aesthetics"]; a Postgres benchmark
+  -> ["Databases", "Postgres"]. Title Case, 1-3 words each, no "Misc"/"Interesting".
 
 The note is about the bookmarked post (and its own thread). Posts marked
 "context" are what it replies to: use them to understand it, but title and
@@ -169,11 +210,15 @@ picture, describe what the picture shows. Write in English."""
 _DIGEST_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["title", "summary", "key_points"],
+    "required": ["title", "summary", "key_points", "kinds", "places", "creator", "topics"],
     "properties": {
         "title": {"type": "string"},
         "summary": {"type": "string"},
         "key_points": {"type": "array", "items": {"type": "string"}},
+        "kinds": {"type": "array", "items": {"type": "string", "enum": KINDS}},
+        "places": {"type": "array", "items": {"type": "string"}},
+        "creator": {"type": "string"},
+        "topics": {"type": "array", "items": {"type": "string"}},
     },
 }
 
@@ -194,6 +239,10 @@ def digest(llm: LLM, bm: Bookmark, media_dir: Path) -> Digest:
         title=title or (bm.post.text.splitlines() or [f"Post {bm.id}"])[0][:80],
         summary=str(data.get("summary") or "").strip(),
         key_points=[" ".join(str(k).split()) for k in data.get("key_points") or [] if str(k).strip()][:8],
+        places=list(dict.fromkeys(" ".join(str(p).split()).strip(" .") for p in data.get("places") or [] if str(p).strip()))[:3],
+        creator=" ".join(str(data.get("creator") or "").split())[:80],
+        kinds=list(dict.fromkeys(k for k in data.get("kinds") or [] if k in KINDS))[:2] or ["Post"],
+        topics=list(dict.fromkeys(" ".join(str(t).split()).strip(" .#") for t in data.get("topics") or [] if str(t).strip()))[:4],
         model=llm.model,
         input_hash=digest_input_hash(bm),
     )

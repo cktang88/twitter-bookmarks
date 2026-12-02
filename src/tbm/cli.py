@@ -27,6 +27,14 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("--format", choices=["fortress", "markdown", "html", "all"], default="all")
     ub = sub.add_parser("unbookmark", help="remove exported bookmarks from your X bookmarks")
     ub.add_argument("--yes", action="store_true", help="actually do it (otherwise only says how many)")
+    tg = sub.add_parser("tag", help="correct or add kinds / places / topics for bookmarks (saved in tags.toml)")
+    tg.add_argument("refs", nargs="+", help="tweet ids or x.com status URLs")
+    tg.add_argument("--kind", action="append", dest="kinds", help="set the kinds (repeatable; replaces the automatic ones)")
+    tg.add_argument("--place", action="append", dest="places", help='set the places, e.g. "Kyoto, Japan" (repeatable)')
+    tg.add_argument("--add-topic", action="append", default=[], dest="add")
+    tg.add_argument("--remove-topic", action="append", default=[], dest="remove")
+    tg.add_argument("--clear", action="store_true", help="drop earlier manual changes for these bookmarks first")
+    sub.add_parser("tags", help="list kinds, places and topics with counts")
     sub.add_parser("status", help="counts of what's in the archive")
     args = ap.parse_args(argv)
 
@@ -47,6 +55,10 @@ def main(argv: list[str] | None = None) -> int:
             p.export(formats=("fortress", "markdown", "html") if args.format == "all" else (args.format,))
         elif args.cmd == "unbookmark":
             p.unbookmark(args.yes)
+        elif args.cmd == "tag":
+            p.tag(args.refs, args.kinds, args.places, args.add, args.remove, args.clear)
+        elif args.cmd == "tags":
+            p.list_facets()
         elif args.cmd == "status":
             p.status()
     except KeyboardInterrupt:

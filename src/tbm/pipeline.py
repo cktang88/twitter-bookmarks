@@ -9,8 +9,10 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 
+from . import facets as facets_mod
 from . import grouping
 from . import llm as llm_mod
+from . import tags as tags_mod
 from .config import Settings
 from .enrich import enrich_all
 from .export import Corpus, write_fortress, write_html, write_markdown
@@ -110,6 +112,7 @@ class Pipeline:
         if not self.s.openrouter_api_key:
             print("No OPENROUTER_API_KEY: grouping by X bookmark folder and author instead.")
             tree = grouping.fallback(bms)
+            self._tidy_facets(None, bms)
         else:
             client = llm_mod.LLM(self.s.openrouter_api_key, self.s.llm_model)
             try:
@@ -129,12 +132,24 @@ class Pipeline:
                 split = grouping.split_big(client, tree, by_id, self.s.folder_max)
                 if split:
                     print(f"  split into subfolders: {', '.join(split)}")
+                self._tidy_facets(client, bms)
             finally:
                 client.close()
         tree = grouping.prune(tree)
         self.store.write_json("tree.json", {"tree": tree.to_dict()})
         _print_tree(tree)
         return tree
+
+    def _tidy_facets(self, client, bms: list[Bookmark]) -> None:
+        """One name per topic and per place across the collection (saved; reused next run)."""
+        saved = self.store.read_json("facets.json") or {}
+        mapping = facets_mod.canonicalize(client, facets_mod.topic_counts(bms), saved.get("mapping", {}))
+        mapping = facets_mod.canonicalize(client, facets_mod.place_counts(bms), mapping, prefix="place:")
+        self.store.write_json("facets.json", {"mapping": mapping})
+
+    def facets(self, bms: list[Bookmark]) -> facets_mod.Facets:
+        mapping = (self.store.read_json("facets.json") or {}).get("mapping", {})
+        return facets_mod.build(bms, mapping, tags_mod.load(self.s.tags_file))
 
     # 5. export
 
@@ -149,7 +164,8 @@ class Pipeline:
         missing = [b.id for b in bms if b.id not in in_tree]
         if missing:
             print(f"  {len(missing)} bookmark(s) aren't in the folder tree yet: run `tbm organize` to place them")
-        corpus = Corpus([b for b in bms if b.id in in_tree], tree)
+        kept = [b for b in bms if b.id in in_tree]
+        corpus = Corpus(kept, tree, self.facets(kept))
         out: dict = {}
         self.s.out_dir.mkdir(parents=True, exist_ok=True)
         if "fortress" in formats:
@@ -186,6 +202,48 @@ class Pipeline:
                 print(f"  [{i}/{len(todo)}] {bm.id} ✓")
             except Exception as exc:  # noqa: BLE001
                 print(f"  [{i}/{len(todo)}] {bm.id} failed: {exc}")
+
+    # manual kinds / places / topics
+
+    def tag(
+        self, refs: list[str], kinds: list[str] | None, places: list[str] | None, add: list[str], remove: list[str], clear: bool
+    ) -> None:
+        overrides = tags_mod.load(self.s.tags_file)
+        by_id = {b.id: b for b in self.store.all()}
+        done: list[str] = []
+        for ref in refs:
+            bid = tags_mod.tweet_id(ref)
+            if bid not in by_id:
+                print(f"  {ref}: not in the archive (run `tbm fetch` first?) — saved anyway")
+            o = tags_mod.Override() if clear else overrides.get(bid, tags_mod.Override())
+            if kinds is not None:
+                o.kinds = tags_mod.clean(kinds)
+            if places is not None:
+                o.places = tags_mod.clean(places)
+            for t in tags_mod.clean(add):
+                o.remove_topics = [x for x in o.remove_topics if x.lower() != t.lower()]
+                if t.lower() not in {x.lower() for x in o.add_topics}:
+                    o.add_topics.append(t)
+            for t in tags_mod.clean(remove):
+                o.add_topics = [x for x in o.add_topics if x.lower() != t.lower()]
+                if t.lower() not in {x.lower() for x in o.remove_topics}:
+                    o.remove_topics.append(t)
+            overrides[bid] = o
+            done.append(bid)
+        labels = {bid: f"@{b.post.handle} · {b.digest.title if b.digest else b.post.text[:60]}" for bid, b in by_id.items()}
+        tags_mod.save(self.s.tags_file, overrides, labels)
+        f = self.facets([by_id[bid] for bid in done if bid in by_id])
+        for bid in f.kinds:
+            print(f"  {bid}: {', '.join(f.kinds[bid])} · {'; '.join(f.places[bid]) or '-'} · {', '.join(f.topics[bid]) or '-'}")
+        print(f"Saved {self.s.tags_file}. Run `tbm export` (then re-import into Fortress) to apply.")
+
+    def list_facets(self) -> None:
+        bms = self.store.all()
+        f = self.facets(bms)
+        for group in ("Kinds", "Places", "Topics"):
+            hubs = sorted((h for h in f.hubs.values() if h.group == group), key=lambda h: (-len(h.members), h.label))
+            if hubs:
+                print(f"{group}: " + ", ".join(f"{h.label} ({len(h.members)})" for h in hubs))
 
     def status(self) -> None:
         bms = self.store.all()

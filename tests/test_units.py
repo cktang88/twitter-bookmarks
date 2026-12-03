@@ -304,3 +304,60 @@ def test_x_sign_in_uses_pasted_cookies_only(monkeypatch):
     monkeypatch.setenv("TWITTER_CT0", "csrf")
     source.XSource(interactive=False)
     assert made == {"auth_token": "tok", "ct0": "csrf", "cookie_string": None}
+
+
+def test_only_bookmarks_x_can_add_to_cost_an_x_request():
+    from tbm.enrich import needs_detail, needs_x
+
+    plain = P("1", "a", "A great article on databases https://example.com", replies=40)
+    assert not needs_detail(plain) and needs_detail(plain, "all") and not needs_detail(plain, "off")
+    for text in ["Why Rust wins 🧵", "1/ A few lessons", "Lessons (1/5)", "A thread on Postgres", "More below 👇"]:
+        assert needs_detail(P("2", "a", text)), text
+    assert needs_detail(P("3", "a", "agreed", reply_to="1"))  # a reply: its context
+    assert not needs_x(Bookmark(id="1", post=plain))
+    linking = P("4", "a", "see this", post_links=["99"])
+    assert needs_x(Bookmark(id="4", post=linking))
+    stubbed = P("5", "a", "so true")
+    stubbed.quoted = Post(id="6", url="u", text="quoted, text only")
+    assert needs_x(Bookmark(id="5", post=stubbed))
+
+
+def test_rate_limit_defers_x_work_and_the_rest_still_runs(tmp_path: Path):
+    from tbm import enrich
+    from tbm.source import RateLimited
+
+    class Source:
+        calls = 0
+
+        def detail(self, tweet_id):
+            Source.calls += 1
+            if Source.calls > 1:
+                raise RateLimited("429")
+            return [P(tweet_id, "a", "1/ first 🧵"), P("101", "a", "2/ second", reply_to=tweet_id)]
+
+        def article(self, tweet_id):
+            return None
+
+    store = Store(tmp_path)
+    bms = [Bookmark(id=str(i), post=P(str(i), "a", f"{i}/ a thread 🧵")) for i in (1, 2, 3)]
+    bms.append(Bookmark(id="4", post=P("4", "a", "plain post")))
+    enrich.enrich_all(Source(), store, bms, concurrency=2, refresh=False)
+    saved = {b.id: b for b in store.all()}
+    assert saved["1"].x_done and len(saved["1"].thread) == 2  # unrolled before the limit
+    assert not saved["2"].x_done and not saved["3"].x_done  # deferred to the next run
+    assert saved["4"].x_done and saved["4"].thread == [saved["4"].post]  # never needed X
+    assert all(b.enriched for b in saved.values())  # links/pictures phase ran for all
+    assert Source.calls == 2
+    # Next run: only the deferred ones are asked.
+    Source.calls = -10
+    enrich.enrich_all(Source(), store, store.all(), concurrency=2, refresh=False)
+    assert all(b.x_done for b in store.all()) and Source.calls == -8
+
+
+def test_archives_from_before_the_x_phase_keep_their_progress():
+    old_done = {"id": "1", "post": {"id": "1", "url": "u", "text": "t"}, "thread": [{"id": "1", "url": "u"}], "enriched": True}
+    old_todo = {"id": "2", "post": {"id": "2", "url": "u", "text": "t"}, "enriched": False}
+    assert Bookmark.model_validate(old_done).x_done  # already enriched: not asked again
+    assert not Bookmark.model_validate(old_todo).x_done  # not yet: enriched on the next run
+    new = Bookmark.model_validate({**old_todo, "x_done": True})
+    assert new.x_done and Bookmark.model_validate_json(new.model_dump_json()).x_done

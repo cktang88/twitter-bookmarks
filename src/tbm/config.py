@@ -25,6 +25,7 @@ class Settings:
     llm_concurrency: int = 8
     fetch_concurrency: int = 8
     max_bookmarks: int = 0  # 0 = all
+    threads: str = "likely"  # which posts' conversations to ask X for: likely | all | off
     folder_max: int = 30  # a folder with more bookmarks than this gets subfolders
     notebook_name: str = "X Bookmarks"
     fixture: Path | None = None  # offline source (tests, demos)
@@ -42,6 +43,9 @@ class Settings:
             llm_concurrency=_int("LLM_CONCURRENCY", 8),
             fetch_concurrency=_int("FETCH_CONCURRENCY", 8),
             max_bookmarks=_int("MAX_BOOKMARKS", 0),
+            threads=(os.environ.get("THREADS", "").strip().lower() or "likely")
+            if os.environ.get("THREADS", "").strip().lower() in ("", "likely", "all", "off")
+            else "likely",
             folder_max=_int("FOLDER_MAX_NOTES", 30),
             notebook_name=os.environ.get("NOTEBOOK_NAME", "").strip() or "X Bookmarks",
             fixture=Path(fixture) if fixture else None,

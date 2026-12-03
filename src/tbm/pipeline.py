@@ -66,7 +66,7 @@ class Pipeline:
     # 2. enrich
 
     def enrich(self, refresh: bool = False) -> None:
-        enrich_all(self.source, self.store, self.store.all(), self.s.fetch_concurrency, refresh)
+        enrich_all(self.source, self.store, self.store.all(), self.s.fetch_concurrency, refresh, self.s.threads)
 
     # 3. digest
 

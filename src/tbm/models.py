@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Media(BaseModel):
@@ -81,10 +81,19 @@ class Bookmark(BaseModel):
     # Posts linked from the text (x.com/…/status/<id>) that aren't the quote.
     linked_posts: list[Post] = Field(default_factory=list)
     links: list[Link] = Field(default_factory=list)
-    enriched: bool = False
+    enriched: bool = False  # links and pictures fetched
+    x_done: bool = False  # thread / quotes / linked posts asked of X (or not needed)
     enrich_error: str = ""
     digest: Digest | None = None
     unbookmarked: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_before_x_done(cls, data: object) -> object:
+        # Archives written before the X phase was separate: enriched meant X was asked too.
+        if isinstance(data, dict) and "x_done" not in data:
+            data = {**data, "x_done": bool(data.get("enriched"))}
+        return data
 
     def all_posts(self) -> list[Post]:
         """Every post that carries content for this bookmark, in reading order."""

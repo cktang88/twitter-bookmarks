@@ -18,6 +18,15 @@ class SourceError(RuntimeError):
     pass
 
 
+class RateLimited(SourceError):
+    """X said "too many requests": stop asking for now (the work resumes next run)."""
+
+
+def _is_rate_limit(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None) or getattr(exc, "status", None) or (exc.args[0] if exc.args else None)
+    return type(exc).__name__ == "RateLimitError" or status == 429 or "rate limit" in str(exc).lower()
+
+
 class Source(Protocol):
     def bookmarks(self, limit: int = 0) -> list[Post]: ...
     def folders(self) -> dict[str, list[str]]: ...  # folder name -> tweet ids
@@ -233,9 +242,13 @@ class XSource:
         return out
 
     def detail(self, tweet_id: str) -> list[Post]:
+        # One page: X lists the post, what it replies to, and the author's own
+        # continuation first; more pages are other people's replies (and slow).
         try:
-            tweets = self.client.fetch_tweet_detail(tweet_id, 100)
+            tweets = self.client.fetch_tweet_detail(tweet_id, 20)
         except Exception as exc:  # noqa: BLE001
+            if _is_rate_limit(exc):
+                raise RateLimited(str(exc)[:200]) from exc
             raise SourceError(f"tweet {tweet_id}: {exc}") from exc
         return [post_from_tweet(t) for t in tweets]
 

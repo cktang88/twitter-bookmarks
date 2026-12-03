@@ -7,6 +7,7 @@ import sys
 
 from .config import Settings
 from .pipeline import Pipeline, run_all
+from .source import SourceError
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -61,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
             p.list_facets()
         elif args.cmd == "status":
             p.status()
+    except SourceError as exc:
+        print(f"\n{exc}", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         print("\nInterrupted; progress is saved, run the same command again to continue.")
         return 130

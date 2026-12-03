@@ -8,9 +8,16 @@ Obsidian-style vault with a browsable `index.html`.
 
 ```bash
 uv sync
-cp .env.example .env          # add OPENROUTER_API_KEY
+cp .env.example .env          # add OPENROUTER_API_KEY, and your x.com cookies (below)
 uv run tbm run                # fetch → enrich → summarize → organize → export
 ```
+
+**Signing in to X**: paste two cookies, `auth_token` and `ct0` (DevTools ›
+Application/Storage › Cookies › https://x.com), into `.env` as `TWITTER_AUTH_TOKEN` and
+`TWITTER_CT0`, or leave them empty and `tbm` asks for them (hidden input, used for that
+run only). Nothing reads your browser's cookie store or the Keychain. They are a full
+login: keep `.env` private, and use a private-window session you log out of afterwards
+if you want them to stop working once you're done.
 
 Then in Fortress: **File › Import › From OneNote… › Import a file** and drop
 `out/x-bookmarks.fortress.zip`. (It's Fortress's manifest format, the one its OneNote
@@ -69,7 +76,7 @@ They're stored in `tags.toml` (edit it by hand if you prefer); the LLM never tou
 
 | Stage | What happens |
 | --- | --- |
-| `fetch` | The bookmark list via [twitter-cli](https://github.com/public-clis/twitter-cli)'s client, using your browser's x.com cookies (no API key). X bookmark folders are recorded. |
+| `fetch` | The bookmark list via [twitter-cli](https://github.com/public-clis/twitter-cli)'s client, signed in with the two x.com cookies you paste (`TWITTER_AUTH_TOKEN`, `TWITTER_CT0`; never read from your browser or Keychain). X bookmark folders are recorded. |
 | `enrich` | For posts that are replies or have replies, the conversation is fetched and the author's own reply chain around the bookmarked post becomes the thread — from reply ids and author ids, not guessed from the text. Quote stubs are fetched (depth 3, cycle-safe); links are fetched in parallel and their text extracted (trafilatura, with HTML whitespace normalized; PDFs with pdfium, reflowed); pictures are downloaded once, content-addressed. |
 | `digest` | One structured-output LLM call per bookmark: title, summary, key points, kinds, places, creator, topics. Cached by a hash of its material — re-runs only summarize what changed. |
 | `organize` | Folders from two LLM passes over titles + summaries: design a structure sized to the collection, then file bookmarks into it in batches (schema-checked; misses retried, else *Unsorted*); oversized folders get subfolders. **The author is a signal**: most accounts — companies, projects, single-topic people — post about the same thing, so the model sees per-author counts and, when filing, where each author's other bookmarks went (personal accounts that post about everything follow the content). New bookmarks go into existing folders; `--regroup` starts over. Topics and places are canonicalized across the collection. |

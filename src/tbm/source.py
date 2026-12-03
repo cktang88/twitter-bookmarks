@@ -141,27 +141,56 @@ def is_stub(post: Post) -> bool:
 # --- X ----------------------------------------------------------------------------------
 
 
-class XSource:
-    """Your X account, through twitter-cli's GraphQL client (browser cookies, no API key)."""
+COOKIE_HELP = """\
+X needs two cookies from a session you're logged in to. They are never read from
+your browser or Keychain; you paste them:
 
-    def __init__(self) -> None:
+  1. Log in to x.com (a private window is best: logging it out afterwards
+     invalidates the cookies).
+  2. Open DevTools > Application (Chrome) or Storage (Firefox/Safari) > Cookies
+     > https://x.com, and copy the values of `auth_token` and `ct0`.
+  3. Put them in .env as TWITTER_AUTH_TOKEN=... and TWITTER_CT0=...,
+     or paste them when asked (they're then used for this run only).
+
+They are a full login to your account: keep .env private (it is gitignored)."""
+
+
+def x_credentials(interactive: bool) -> tuple[str, str]:
+    """``(auth_token, ct0)`` from the environment, else typed in (hidden) when interactive."""
+    import os
+    import sys
+    from getpass import getpass
+
+    token = os.environ.get("TWITTER_AUTH_TOKEN", "").strip()
+    ct0 = os.environ.get("TWITTER_CT0", "").strip()
+    if token and ct0:
+        return token, ct0
+    if not (interactive and sys.stdin.isatty()):
+        raise SourceError("TWITTER_AUTH_TOKEN and TWITTER_CT0 are not set.\n\n" + COOKIE_HELP)
+    print(COOKIE_HELP + "\n")
+    token = token or getpass("auth_token (hidden): ").strip()
+    ct0 = ct0 or getpass("ct0 (hidden): ").strip()
+    if not (token and ct0):
+        raise SourceError("Both cookies are needed.")
+    return token, ct0
+
+
+class XSource:
+    """Your X account, through twitter-cli's GraphQL client, signed in with the two
+    cookies you paste (TWITTER_AUTH_TOKEN, TWITTER_CT0). Deliberately never uses
+    twitter-cli's browser-cookie reader (no browser profiles, no Keychain)."""
+
+    def __init__(self, interactive: bool = True) -> None:
+        token, ct0 = x_credentials(interactive)
         try:
-            from twitter_cli.auth import get_cookies
             from twitter_cli.client import TwitterClient
             from twitter_cli.config import load_config
 
-            config = load_config()
-            cookies = get_cookies()
-            self.client = TwitterClient(
-                cookies["auth_token"],
-                cookies["ct0"],
-                config.get("rateLimit"),
-                cookie_string=cookies.get("cookie_string"),
-            )
-        except Exception as exc:  # noqa: BLE001 - surface any auth problem the same way
+            self.client = TwitterClient(token, ct0, load_config().get("rateLimit"))
+        except Exception as exc:  # noqa: BLE001 - surface any sign-in problem the same way
             raise SourceError(
-                f"Could not sign in to X with your browser cookies: {exc}\n"
-                "Log in to x.com in Chrome/Arc/Firefox/Edge/Brave, or set TWITTER_AUTH_TOKEN and TWITTER_CT0."
+                f"Could not sign in to X with TWITTER_AUTH_TOKEN / TWITTER_CT0: {exc}\n"
+                "They may have expired (logged out?): copy fresh ones.\n\n" + COOKIE_HELP
             ) from exc
 
     def bookmarks(self, limit: int = 0) -> list[Post]:

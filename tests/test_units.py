@@ -274,3 +274,33 @@ def test_facets_hubs_overrides_and_export(tmp_path: Path):
     assert '"kind/place-to-visit"' in md and '"place/barcelona-spain"' in md and "[[Barcelona, Spain]]" in md
     assert (tmp_path / "vault" / "Index" / "By place" / "Barcelona, Spain.md").exists()
     assert (tmp_path / "vault" / "Index" / "By kind" / "Books.md").exists()  # the vault keeps kind hubs
+
+
+def test_x_sign_in_uses_pasted_cookies_only(monkeypatch):
+    """The X source never loads twitter-cli's browser-cookie reader (browser profiles,
+    Keychain): it signs in with TWITTER_AUTH_TOKEN / TWITTER_CT0 or nothing."""
+    import sys
+
+    import pytest
+
+    from tbm import source
+
+    monkeypatch.setitem(sys.modules, "twitter_cli.auth", None)  # importing it now fails
+    monkeypatch.delenv("TWITTER_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("TWITTER_CT0", raising=False)
+    with pytest.raises(source.SourceError, match="TWITTER_AUTH_TOKEN"):
+        source.XSource(interactive=False)
+
+    made = {}
+
+    class FakeClient:
+        def __init__(self, auth_token, ct0, rate_limit_config=None, cookie_string=None):
+            made.update(auth_token=auth_token, ct0=ct0, cookie_string=cookie_string)
+
+    import twitter_cli.client
+
+    monkeypatch.setattr(twitter_cli.client, "TwitterClient", FakeClient)
+    monkeypatch.setenv("TWITTER_AUTH_TOKEN", " tok ")
+    monkeypatch.setenv("TWITTER_CT0", "csrf")
+    source.XSource(interactive=False)
+    assert made == {"auth_token": "tok", "ct0": "csrf", "cookie_string": None}

@@ -187,9 +187,12 @@ attached pictures and the text of linked pages), write:
 - title: a specific, descriptive note title (3-10 words, no trailing period, no
   emoji, no @handles unless the person is the subject). Name the actual thing:
   "Tokio vs smol: async runtime benchmarks", not "Interesting thread on Rust".
-- summary: 1-3 plain sentences on what this is and why it is worth keeping.
-- key_points: 0-6 short, concrete takeaways (facts, numbers, techniques, names).
-  Empty for a joke, a meme or a one-line opinion.
+- summary: short. It sits above the post, so never restate the post. For a plain
+  post with nothing else saved (no thread, quote, linked page), return "" — unless
+  it is mostly a picture: then one sentence on what the picture shows. Otherwise at
+  most 2 sentences (under 40 words) on what the linked/threaded material is.
+- key_points: only when there is a lot to read (a long article, paper, thread): at
+  most 4, each under 12 words. Otherwise []. Never repeat the summary.
 - kinds: 1-2 labels for what the saved thing is or points to:
   "Book" (a post recommending a book), "Film & TV" (a movie or show), "Restaurant"
   (somewhere to eat or drink), "Place to Visit" (a city, building, park, museum,
@@ -242,7 +245,14 @@ def digest_input_hash(bm: Bookmark) -> str:
 
 
 def digest(llm: LLM, bm: Bookmark, media_dir: Path) -> Digest:
-    content = [{"type": "text", "text": bookmark_material(bm)}, *_image_parts(bm, media_dir)]
+    extra = bm.extra_material()
+    budget = (
+        'LENGTH: plain post, nothing else saved: summary "" (or one sentence if it is mostly a picture), key_points [].'
+        if extra == 0
+        else f"LENGTH: {extra} characters of saved material beyond the post: summary at most 2 sentences"
+        + (", up to 4 key_points." if extra > 1500 else ", key_points [].")
+    )
+    content = [{"type": "text", "text": bookmark_material(bm) + "\n\n" + budget}, *_image_parts(bm, media_dir)]
     data = llm.json(_DIGEST_SYSTEM, content, _DIGEST_SCHEMA, "bookmark_digest")
     title = " ".join(str(data.get("title") or "").split()).strip(" .")[:120]
     return Digest(

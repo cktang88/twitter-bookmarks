@@ -235,11 +235,11 @@ def build_note(
     """Blocks for ``bm``. (No "Related" section: Fortress shows related notes itself.)"""
     nb = NoteBuilder(bm.id)
     facet_line(nb, hubs or [], creator, other_topics, native_kinds)
-    d = bm.digest
-    if d and d.summary:
-        nb.text("paragraph", d.summary, "summary", marks=[])
-    if d:
-        for i, point in enumerate(d.key_points):
+    summary, points = bm.digest_shown()
+    if summary:
+        nb.text("paragraph", summary, "summary", marks=[])
+    if points:
+        for i, point in enumerate(points):
             nb.text(
                 "list_item",
                 point,

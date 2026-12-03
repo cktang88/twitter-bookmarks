@@ -66,6 +66,13 @@ class Digest(BaseModel):
     input_hash: str = ""
 
 
+def _sentences(text: str, n: int) -> str:
+    import re
+
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", text.strip())
+    return " ".join(parts[:n]).strip()
+
+
 class Bookmark(BaseModel):
     id: str
     # Position in the newest-first bookmark list at the last fetch (0 = most recent).
@@ -94,6 +101,32 @@ class Bookmark(BaseModel):
         if isinstance(data, dict) and "x_done" not in data:
             data = {**data, "x_done": bool(data.get("enriched"))}
         return data
+
+    def extra_material(self) -> int:
+        """Characters of what was saved beyond the bookmarked post's own text: the rest
+        of a thread, replies it answers, quotes, linked posts, X Articles, linked pages.
+        0 for a plain post: then the post itself is the note, and a summary only repeats it."""
+        n = sum(len(p.text) for p in self.all_posts() if p.id != self.post.id)
+        n += sum(len(p.article_text) for p in self.all_posts())
+        n += sum(len(link.text) for link in self.links if link.ok)
+        return n
+
+    def digest_shown(self) -> tuple[str, list[str]]:
+        """(summary, key points) worth showing above the post, never longer than it needs:
+        a plain post shows none (a mostly-picture post: one sentence on the picture);
+        more material: at most 2 sentences, key points only when there's a lot to read."""
+        d = self.digest
+        if d is None:
+            return "", []
+        summary = " ".join(d.summary.split())
+        extra = self.extra_material()
+        if extra == 0:
+            pictures = any(m.kind == "photo" for m in self.post.media)
+            if pictures and len(self.post.text) < 120 and summary:
+                return _sentences(summary, 1), []
+            return "", []
+        points = d.key_points[:4] if extra > 1500 else []
+        return _sentences(summary, 2), [p for p in points if p]
 
     def all_posts(self) -> list[Post]:
         """Every post that carries content for this bookmark, in reading order."""

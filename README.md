@@ -24,6 +24,11 @@ Then in Fortress: **File › Import › From OneNote… › Import a file** and 
 importer reads; Fortress labels the notes as an import from that path.) Run it again
 later: re-importing refreshes notes in place and leaves notes you edited in Fortress alone.
 
+Import the **.zip**, not the `out/vault` folder: Fortress's Markdown import ignores
+subfolders and puts every note in one place. If you already imported the vault that way,
+`scripts/fortress_undo_markdown_import.py` moves exactly those notes to Fortress's Trash
+(see its instructions; dry run first).
+
 ## What you get
 
 **Each note**: a specific title, summary and key points (Claude Haiku 5.5 via OpenRouter;

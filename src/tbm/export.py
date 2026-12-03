@@ -483,14 +483,14 @@ def write_html(corpus: Corpus, store: Store, out: Path) -> dict:
                 t = thumb(bm)
                 if t:
                     assets.append(t)
-                d = bm.digest
+                summary, points = bm.digest_shown()
                 items.append(
                     {
                         "id": bm.id,
                         "folder": " › ".join(path),
                         "title": corpus.titles[bm.id],
-                        "summary": d.summary if d else bm.post.text[:300],
-                        "points": d.key_points if d else [],
+                        "summary": summary or bm.post.text[:300],
+                        "points": points,
                         "author": bm.post.handle,
                         "name": bm.post.name,
                         "date": bm.post.created_at[:10],

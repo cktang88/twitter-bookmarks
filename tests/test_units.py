@@ -387,3 +387,17 @@ def test_fetch_adds_only_new_bookmarks_and_keeps_the_archive(tmp_path: Path, mon
     saved = {b.id: b for b in pipe.store.all()}
     assert [b.id for b in pipe.store.all()] == ["4", "3", "2"]  # new on top
     assert saved["2"].digest.title == "kept" and saved["2"].post.text == "two" and saved["2"].enriched
+
+
+def test_summaries_are_never_longer_than_they_need_to_be():
+    from tbm.models import Link
+
+    long = Digest(title="t", summary="One. Two sentences here. Three is too many.", key_points=["a", "b", "c", "d", "e"])
+    plain = Bookmark(id="1", post=P("1", "a", "A short opinion"), digest=long)
+    assert plain.digest_shown() == ("", [])  # the post is the note
+    pic = Bookmark(id="2", post=P("2", "a", "look", media=[Media(kind="photo", url="u")]), digest=long)
+    assert pic.digest_shown() == ("One.", [])  # one sentence on the picture
+    short_link = Bookmark(id="3", post=P("3", "a", "read"), digest=long, links=[Link(url="u", title="T", text="x" * 400)])
+    assert short_link.digest_shown() == ("One. Two sentences here.", [])
+    long_link = Bookmark(id="4", post=P("4", "a", "read"), digest=long, links=[Link(url="u", title="T", text="x" * 5000)])
+    assert long_link.digest_shown() == ("One. Two sentences here.", ["a", "b", "c", "d"])

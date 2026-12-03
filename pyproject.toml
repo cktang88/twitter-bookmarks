@@ -5,7 +5,7 @@ description = "Turn X bookmarks into an organized, searchable notebook (Fortress
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "httpx>=0.29.0",
+    "httpx>=0.28.1",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "pypdfium2>=5.15.2",
@@ -16,6 +16,16 @@ dependencies = [
 
 [project.scripts]
 tbm = "tbm.cli:main"
+
+[tool.uv]
+# Supply-chain cooldown, as in fortress-notes (docs/dependencies.md there): never
+# resolve a file uploaded in the last 7 days. Same as a global `exclude-newer`, so
+# the lockfile resolves either way.
+exclude-newer = "7 days"
+# Except twitter-cli: 0.9.0 (2026-11-29) is the first release with reply/conversation
+# ids (thread unrolling), bookmark paging cursors and media alt text / video posters.
+# Drop this once 0.9.0 is older than the cooldown.
+exclude-newer-package = { twitter-cli = "2026-11-30T00:00:00Z" }
 
 [build-system]
 requires = ["hatchling"]

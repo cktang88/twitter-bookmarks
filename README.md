@@ -118,3 +118,7 @@ screenshot.
 - The first fetch makes one X request per bookmark that is or could be part of a thread;
   twitter-cli paces requests (≈2.5 s each), so a large first run takes a while. Later runs
   only do new bookmarks.
+- Dependencies follow a 7-day supply-chain cooldown (`exclude-newer = "7 days"` in
+  `pyproject.toml`, as in fortress-notes), so the lockfile also resolves under a global
+  uv `exclude-newer`. The one exception is twitter-cli 0.9.0 (needed for threads); see
+  the comment there.

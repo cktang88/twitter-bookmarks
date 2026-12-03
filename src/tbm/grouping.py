@@ -7,8 +7,8 @@ HTML backup). Two cheap passes over titles + one-line summaries:
 1. **propose**: the model sees every bookmark (title, summary, @author) and designs a
    folder structure sized to the collection (≈ one folder per dozen notes, a second
    level only where a topic is big).
-2. **file**: bookmarks are assigned to those folders in batches, with schema-checked
-   output; anything missed is retried once, then goes to "Unsorted".
+2. **file**: bookmarks are assigned to those folders in batches of 60, 8 at once, with
+   schema-checked output; anything missed is retried once, then goes to "Unsorted".
 
 The **author** is a deliberate signal: people — company and single-topic accounts
 especially — mostly post about the same things, so each item carries its @handle,
@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import secrets
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from .llm import LLM, LLMError
 from .models import Bookmark
 
-BATCH = 120
+BATCH = 60  # bookmarks per filing call (output-bound: smaller is faster)
+PARALLEL = 8  # filing calls at once
 UNSORTED = "Unsorted"
 
 
@@ -215,17 +217,23 @@ def file_into(
             if isinstance(i, int) and isinstance(f, int) and 0 <= i < len(batch) and 0 <= f < len(folders):
                 out.setdefault(batch[i].id, f)
 
-    for start in range(0, len(bms), BATCH):
-        batch = bms[start : start + BATCH]
-        run(batch)
-        # Authors filed in this batch inform the next ones.
-        for b in batch:
-            if b.id in out and b.post.handle not in author_home:
-                author_home[b.post.handle] = folders[out[b.id]][0]
+    def batches(items: list[Bookmark]) -> list[list[Bookmark]]:
+        # An author's bookmarks go in the same batch, so the model files them together
+        # (batches run at once and can't see each other).
+        counts: dict[str, int] = {}
+        for b in items:
+            counts[b.post.handle] = counts.get(b.post.handle, 0) + 1
+        ordered = sorted(items, key=lambda b: (-counts[b.post.handle], b.post.handle))
+        return [ordered[i : i + BATCH] for i in range(0, len(ordered), BATCH)]
+
+    def run_all(items: list[Bookmark]) -> None:
+        with ThreadPoolExecutor(PARALLEL) as pool:
+            list(pool.map(run, batches(items)))
+
+    run_all(bms)
     missed = [b for b in bms if b.id not in out]
     if missed:
-        for start in range(0, len(missed), BATCH):
-            run(missed[start : start + BATCH])
+        run_all(missed)
     return out
 
 
@@ -290,19 +298,29 @@ def add_new(llm: LLM, tree: Node, new: list[Bookmark], by_id: dict[str, Bookmark
 
 
 def split_big(llm: LLM, tree: Node, by_id: dict[str, Bookmark], limit: int) -> list[str]:
-    """Give each leaf with more than ``limit`` bookmarks subfolders. Returns their names."""
-    split = []
-    for path, leaf in list(tree.leaves()):
-        if len(leaf.members) <= limit or leaf.name == UNSORTED:
-            continue
+    """Give each leaf with more than ``limit`` bookmarks subfolders (all at once).
+    Returns their names."""
+    big = [(path, leaf) for path, leaf in tree.leaves() if len(leaf.members) > limit and leaf.name != UNSORTED]
+    if not big:
+        return []
+    homes = author_homes(tree, by_id)
+
+    def plan_one(item: tuple[tuple[str, ...], Node]):
+        path, leaf = item
         members = [by_id[m] for m in leaf.members if m in by_id]
         try:
             plan = propose(llm, members, context=" › ".join(path))
         except LLMError as exc:
             print(f"  splitting '{leaf.name}' failed: {exc}")
-            continue
+            return None
+        placed = file_into(llm, [(f["name"], f["description"]) for f in plan], members, homes)
+        return leaf, members, plan, placed
+
+    with ThreadPoolExecutor(min(PARALLEL, len(big))) as pool:
+        results = [r for r in pool.map(plan_one, big) if r is not None]
+    split = []
+    for leaf, members, plan, placed in results:
         subs = [Node(_id(), f["name"]) for f in plan]
-        placed = file_into(llm, [(f["name"], f["description"]) for f in plan], members, author_homes(tree, by_id))
         for b in members:
             subs[placed.get(b.id, 0)].members.append(b.id)
         leaf.members, leaf.children = [], [s for s in subs if s.members]

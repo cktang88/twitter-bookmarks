@@ -39,9 +39,24 @@ class Pipeline:
 
     # 1. fetch
 
-    def fetch(self) -> list[Bookmark]:
-        print("Fetching bookmarks…")
-        posts = self.source.bookmarks(self.s.max_bookmarks)
+    def fetch(self, full: bool = False) -> list[Bookmark]:
+        """New bookmarks into the archive. Stops paging at the first page of bookmarks
+        already archived (``full`` re-reads the whole list, e.g. for X folder changes);
+        never changes what earlier runs enriched."""
+        archived = {b.id: b for b in self.store.all()}
+        print("Fetching bookmarks…" if full or not archived else "Fetching new bookmarks…")
+        posts = self.source.bookmarks(self.s.max_bookmarks, None if full else set(archived))
+        unseen = [p for p in posts if p.id not in archived]
+        if not full and archived and not unseen:
+            print(f"  nothing new; {len(archived)} in the archive")
+            return self.store.all()
+        if not full and archived:
+            # Only new ones: put them above the archive (newest first), leave the rest as is.
+            top = min(b.rank for b in archived.values())
+            posts = unseen
+            ranks = {p.id: top - len(unseen) + i for i, p in enumerate(unseen)}
+        else:
+            ranks = {p.id: i for i, p in enumerate(posts)}
         folders = self.source.folders()
         in_folder: dict[str, list[str]] = {}
         for name, ids in folders.items():
@@ -49,7 +64,8 @@ class Pipeline:
                 in_folder.setdefault(tid, []).append(name)
         now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         new = 0
-        for rank, post in enumerate(posts):
+        for post in posts:
+            rank = ranks[post.id]
             bm = self.store.get(post.id)
             if bm is None:
                 bm = Bookmark(id=post.id, rank=rank, first_seen=now, post=post)

@@ -28,7 +28,7 @@ def _is_rate_limit(exc: Exception) -> bool:
 
 
 class Source(Protocol):
-    def bookmarks(self, limit: int = 0) -> list[Post]: ...
+    def bookmarks(self, limit: int = 0, known: set[str] | None = None) -> list[Post]: ...
     def folders(self) -> dict[str, list[str]]: ...  # folder name -> tweet ids
     def detail(self, tweet_id: str) -> list[Post]: ...  # focal post first, then its conversation
     def article(self, tweet_id: str) -> Post | None: ...
@@ -202,7 +202,9 @@ class XSource:
                 "They may have expired (logged out?): copy fresh ones.\n\n" + COOKIE_HELP
             ) from exc
 
-    def bookmarks(self, limit: int = 0) -> list[Post]:
+    def bookmarks(self, limit: int = 0, known: set[str] | None = None) -> list[Post]:
+        """Newest first. With ``known`` (ids already archived), stops at the first page
+        holding nothing new: everything after it was fetched before."""
         out: list[Post] = []
         seen: set[str] = set()
         cursor = None
@@ -223,6 +225,9 @@ class XSource:
                 out.append(post_from_tweet(t))
             print(f"  … {len(out)} bookmarks")
             if not new or not cursor:
+                break
+            if known is not None and all(str(t.id) in known for t in new):
+                print("  (the rest were fetched before)")
                 break
         return out
 
@@ -291,7 +296,7 @@ class FixtureSource:
             tweet.quoted_tweet = cls._tweet(q)
         return tweet
 
-    def bookmarks(self, limit: int = 0) -> list[Post]:
+    def bookmarks(self, limit: int = 0, known: set[str] | None = None) -> list[Post]:
         tweets = self._bookmarks[:limit] if limit else self._bookmarks
         return [post_from_tweet(t) for t in tweets]
 

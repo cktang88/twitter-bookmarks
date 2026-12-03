@@ -361,3 +361,29 @@ def test_archives_from_before_the_x_phase_keep_their_progress():
     assert not Bookmark.model_validate(old_todo).x_done  # not yet: enriched on the next run
     new = Bookmark.model_validate({**old_todo, "x_done": True})
     assert new.x_done and Bookmark.model_validate_json(new.model_dump_json()).x_done
+
+
+def test_fetch_adds_only_new_bookmarks_and_keeps_the_archive(tmp_path: Path, monkeypatch):
+    from tbm.config import Settings
+    from tbm.pipeline import Pipeline
+
+    class Src:
+        posts = [P("3", "a", "three"), P("2", "a", "two")]
+
+        def bookmarks(self, limit=0, known=None):
+            return list(self.posts)
+
+        def folders(self):
+            return {}
+
+    pipe = Pipeline(Settings(cache_dir=tmp_path), source=Src())
+    pipe.fetch()
+    two = pipe.store.get("2")
+    two.enriched, two.x_done, two.digest = True, True, Digest(title="kept", summary="s")
+    pipe.store.save(two)
+    assert pipe.fetch() and [b.id for b in pipe.store.all()] == ["3", "2"]  # nothing new: untouched
+    Src.posts = [P("4", "a", "four"), P("3", "a", "three"), P("2", "a", "two changed")]
+    pipe.fetch()
+    saved = {b.id: b for b in pipe.store.all()}
+    assert [b.id for b in pipe.store.all()] == ["4", "3", "2"]  # new on top
+    assert saved["2"].digest.title == "kept" and saved["2"].post.text == "two" and saved["2"].enriched

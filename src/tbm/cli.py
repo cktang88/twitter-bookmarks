@@ -17,7 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--refresh", action="store_true", help="re-enrich bookmarks already enriched")
     run.add_argument("--regroup", action="store_true", help="design the folders from scratch")
     run.add_argument("--no-fetch", action="store_true", help="work from the archive only (no X requests for the list)")
-    sub.add_parser("fetch", help="fetch the bookmark list from X into the archive")
+    fe = sub.add_parser("fetch", help="fetch new bookmarks from X into the archive")
+    fe.add_argument("--full", action="store_true", help="re-read the whole list (e.g. after moving bookmarks between X folders)")
     en = sub.add_parser("enrich", help="unroll threads, resolve quotes, fetch links and pictures")
     en.add_argument("--refresh", action="store_true")
     dg = sub.add_parser("digest", help="summarize and title each bookmark with the LLM")
@@ -45,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "run":
             run_all(settings, refresh=args.refresh, regroup=args.regroup, skip_fetch=args.no_fetch)
         elif args.cmd == "fetch":
-            p.fetch()
+            p.fetch(full=args.full)
         elif args.cmd == "enrich":
             p.enrich(args.refresh)
         elif args.cmd == "digest":

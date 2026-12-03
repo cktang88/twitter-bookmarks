@@ -144,7 +144,14 @@ class Pipeline:
                         grouping.add_new(client, tree, new, by_id)
                 if tree is None:
                     print(f"Grouping {len(bms)} bookmarks with {self.s.llm_model}…")
-                    tree = grouping.build(client, bms)
+                    try:
+                        tree = grouping.build(client, bms)
+                    except llm_mod.LLMError as exc:
+                        print(
+                            f"  grouping failed ({exc}); using X folders and authors for now."
+                            " Run `tbm organize --regroup` to try again (summaries are saved)."
+                        )
+                        tree = grouping.fallback(bms)
                 split = grouping.split_big(client, tree, by_id, self.s.folder_max)
                 if split:
                     print(f"  split into subfolders: {', '.join(split)}")

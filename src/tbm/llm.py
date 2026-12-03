@@ -93,8 +93,18 @@ class LLM:
                 data = r.json()
                 if "error" in data:
                     raise LLMError(str(data["error"])[:500])
-                text = data["choices"][0]["message"]["content"] or ""
-                return json.loads(_strip_fences(text))
+                choice = data["choices"][0]
+                text = choice["message"].get("content") or ""
+                if choice.get("finish_reason") == "length":
+                    # Cut off: a long answer (folders for hundreds of bookmarks). Retry with room.
+                    body["max_tokens"] = min(32000, int(body["max_tokens"]) * 2)
+                    raise LLMError(f"reply cut off at {len(text)} characters (max_tokens now {body['max_tokens']})")
+                if not text.strip():
+                    raise LLMError(f"empty reply (finish_reason: {choice.get('finish_reason')})")
+                try:
+                    return json.loads(_strip_fences(text))
+                except json.JSONDecodeError as exc:
+                    raise LLMError(f"reply is not JSON ({exc}): {text[:200]!r}") from exc
             except _Fatal:
                 raise
             except (httpx.HTTPError, LLMError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:

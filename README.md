@@ -3,8 +3,9 @@
 Turn your X bookmarks into an organized, searchable notebook for
 [Fortress Notes](https://github.com/cktang88/fortress-notes): one note per bookmark,
 filed into folders, with cross-cutting **kinds** (Books, Restaurants, Places to Visit…),
-**places** and **topics**. For anyone not using Fortress, the same notes come out as an
-Obsidian-style vault with a browsable `index.html`.
+**places** and **topics**. The output is one file, `out/x-bookmarks.fortress.zip`, that
+Fortress imports. (Not using Fortress? `tbm run --backup` also writes an Obsidian-style
+vault with a browsable `index.html`.)
 
 ```bash
 uv sync
@@ -19,15 +20,16 @@ run only). Nothing reads your browser's cookie store or the Keychain. They are a
 login: keep `.env` private, and use a private-window session you log out of afterwards
 if you want them to stop working once you're done.
 
-Then in Fortress: **File › Import › From OneNote… › Import a file** and drop
-`out/x-bookmarks.fortress.zip`. (It's Fortress's manifest format, the one its OneNote
-importer reads; Fortress labels the notes as an import from that path.) Run it again
-later: re-importing refreshes notes in place and leaves notes you edited in Fortress alone.
+Then in Fortress: **File › Import › Notes Package (.zip)…** and choose
+`out/x-bookmarks.fortress.zip`. Its folders become folders; notes say "Imported from
+twitter-bookmarks". Run `tbm` again later and import the new .zip: notes are refreshed in
+place, new ones added, and notes you edited in Fortress are left alone. (An older Fortress
+without that menu item imports the same file via File › Import › From OneNote… › Import
+a File.)
 
-Import the **.zip**, not the `out/vault` folder: Fortress's Markdown import ignores
-subfolders and puts every note in one place. If you already imported the vault that way,
-`scripts/fortress_undo_markdown_import.py` moves exactly those notes to Fortress's Trash
-(see its instructions; dry run first).
+Already imported the `out/vault` folder as Markdown files? That import ignores
+subfolders, so everything landed in All Notes. `scripts/fortress_undo_markdown_import.py`
+moves exactly those notes to Fortress's Trash (see its instructions; dry run first).
 
 ## What you get
 
@@ -61,7 +63,7 @@ listing its bookmarks, and every note starts with a line naming its facets:
 then show up in the note's backlinks). A kind you change in Fortress stays yours:
 re-imports only update kinds still as the last import set them.
 
-In the Markdown vault, facets are front-matter tags (`kind/book`,
+In the backup (`--backup`) Markdown vault, facets are front-matter tags (`kind/book`,
 `place/barcelona-spain`, `topic/ai`) plus hub notes for kinds too; in `index.html`
 they are filters.
 
@@ -85,7 +87,7 @@ They're stored in `tags.toml` (edit it by hand if you prefer); the LLM never tou
 | `enrich` | For posts that are replies or have replies, the conversation is fetched and the author's own reply chain around the bookmarked post becomes the thread — from reply ids and author ids, not guessed from the text. Quote stubs are fetched (depth 3, cycle-safe); links are fetched in parallel and their text extracted (trafilatura, with HTML whitespace normalized; PDFs with pdfium, reflowed); pictures are downloaded once, content-addressed. |
 | `digest` | One structured-output LLM call per bookmark: title, summary, key points, kinds, places, creator, topics. Cached by a hash of its material — re-runs only summarize what changed. |
 | `organize` | Folders from two LLM passes over titles + summaries: design a structure sized to the collection, then file bookmarks into it in batches (schema-checked; misses retried, else *Unsorted*); oversized folders get subfolders. **The author is a signal**: most accounts — companies, projects, single-topic people — post about the same thing, so the model sees per-author counts and, when filing, where each author's other bookmarks went (personal accounts that post about everything follow the content). New bookmarks go into existing folders; `--regroup` starts over. Topics and places are canonicalized across the collection. |
-| `export` | Fortress manifest zip; Markdown vault; `index.html`. |
+| `export` | The Fortress package (.zip). With `--backup` / `--format all`, also a Markdown vault and `index.html`. |
 | `unbookmark` | Only when you ask: removes exported bookmarks from X (`--yes` to actually do it). |
 
 Every stage is idempotent and resumable (atomic writes; per-bookmark state in `.cache/`).

@@ -2,8 +2,8 @@
 
 Fortress's Markdown import puts every file into one folder (it ignores subfolders),
 so importing out/vault gives a flat pile in All Notes. The import that keeps the
-folders is out/x-bookmarks.fortress.zip (File › Import › From OneNote… › Import a
-file). Run this first so you don't end up with every note twice.
+folders is out/x-bookmarks.fortress.zip (File › Import › Notes Package (.zip)…). Run
+this first so you don't end up with every note twice.
 
 Only notes that came from a Markdown import AND whose title is one of out/vault's
 notes are touched; they go to the Trash (restorable until you empty it).
@@ -12,7 +12,7 @@ notes are touched; they go to the Trash (restorable until you empty it).
     2. In fortress-notes:   ./start.sh --backend        (leave it running)
     3. In twitter-bookmarks: uv run python scripts/fortress_undo_markdown_import.py
        (a dry run: says what it would trash), then again with --yes.
-    4. Stop the backend (Ctrl-C), open Fortress, import the .zip.
+    4. Stop the backend (Ctrl-C), open Fortress: File › Import › Notes Package (.zip)….
 """
 
 from __future__ import annotations

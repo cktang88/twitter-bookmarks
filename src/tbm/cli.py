@@ -17,6 +17,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--refresh", action="store_true", help="re-enrich bookmarks already enriched")
     run.add_argument("--regroup", action="store_true", help="design the folders from scratch")
     run.add_argument("--no-fetch", action="store_true", help="work from the archive only (no X requests for the list)")
+    run.add_argument(
+        "--backup", action="store_true", help="also write the Markdown vault + index.html (for use without Fortress)"
+    )
     fe = sub.add_parser("fetch", help="fetch new bookmarks from X into the archive")
     fe.add_argument("--full", action="store_true", help="re-read the whole list (e.g. after moving bookmarks between X folders)")
     en = sub.add_parser("enrich", help="unroll threads, resolve quotes, fetch links and pictures")
@@ -26,7 +29,12 @@ def main(argv: list[str] | None = None) -> int:
     org = sub.add_parser("organize", help="group bookmarks into folders (new ones go into existing folders)")
     org.add_argument("--regroup", action="store_true", help="design the folders from scratch")
     ex = sub.add_parser("export", help="write the Fortress import file and/or Markdown vault")
-    ex.add_argument("--format", choices=["fortress", "markdown", "html", "all"], default="all")
+    ex.add_argument(
+        "--format",
+        choices=["fortress", "markdown", "html", "all"],
+        default="fortress",
+        help="fortress (default): the .zip to import; all: also the Markdown/HTML backup",
+    )
     ub = sub.add_parser("unbookmark", help="remove exported bookmarks from your X bookmarks")
     ub.add_argument("--yes", action="store_true", help="actually do it (otherwise only says how many)")
     tg = sub.add_parser("tag", help="correct or add kinds / places / topics for bookmarks (saved in tags.toml)")
@@ -44,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
     p = Pipeline(settings)
     try:
         if args.cmd == "run":
-            run_all(settings, refresh=args.refresh, regroup=args.regroup, skip_fetch=args.no_fetch)
+            run_all(settings, refresh=args.refresh, regroup=args.regroup, skip_fetch=args.no_fetch, backup=args.backup)
         elif args.cmd == "fetch":
             p.fetch(full=args.full)
         elif args.cmd == "enrich":

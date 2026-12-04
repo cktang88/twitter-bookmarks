@@ -176,7 +176,9 @@ class Pipeline:
 
     # 5. export
 
-    def export(self, tree: Node | None = None, formats: tuple[str, ...] = ("fortress", "markdown", "html")) -> dict:
+    def export(self, tree: Node | None = None, formats: tuple[str, ...] = ("fortress",)) -> dict:
+        """The Fortress package (out/x-bookmarks.fortress.zip); with "markdown"/"html" also
+        the backup for anyone without Fortress (out/vault, out/vault/index.html)."""
         if tree is None:
             saved = self.store.read_json("tree.json")
             if not saved:
@@ -203,6 +205,8 @@ class Pipeline:
         if "html" in formats:
             out["html"] = write_html(corpus, self.store, self.s.out_dir / VAULT_DIR)
             print(f"Browsable page: {out['html']['path']}")
+        if "markdown" not in formats and (self.s.out_dir / VAULT_DIR).exists():
+            print(f"  ({self.s.out_dir / VAULT_DIR} is from an earlier run and not updated: import the .zip, not it)")
         self.store.write_json("exported.json", sorted(in_tree))
         return out
 
@@ -292,10 +296,12 @@ def _print_tree(node: Node, depth: int = 0) -> None:
             _print_tree(c, depth + 1)
 
 
-def run_all(settings: Settings, *, refresh: bool = False, regroup: bool = False, skip_fetch: bool = False) -> dict:
+def run_all(
+    settings: Settings, *, refresh: bool = False, regroup: bool = False, skip_fetch: bool = False, backup: bool = False
+) -> dict:
     p = Pipeline(settings)
     if not skip_fetch:
         p.fetch()
     p.enrich(refresh)
     p.digest()
-    return p.export(p.organize(regroup))
+    return p.export(p.organize(regroup), ("fortress", "markdown", "html") if backup else ("fortress",))

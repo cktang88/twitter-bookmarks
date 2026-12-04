@@ -191,7 +191,7 @@ def main() -> int:
 
     t0 = time.time()
     print("== 1. full run on the fixture")
-    out = run_pipeline(work, FIXTURES / "bookmarks.json")
+    out = run_pipeline(work, FIXTURES / "bookmarks.json", backup=True)
     store = Store(work / "cache")
     bms = {b.id: b for b in store.all()}
     n = len(json.loads((FIXTURES / "bookmarks.json").read_text())["bookmarks"])
@@ -276,7 +276,7 @@ def main() -> int:
     fac = pipe.facets(list(bms.values()))
     check(fac.kinds[geb] == ["Book", "Gift Idea"] and "kind:gift-idea" in fac.hubs, "manual custom kind gets its own hub")
     check("topic:recommendations" in fac.hubs and geb in fac.hubs["topic:recommendations"].members, "manual topic added")
-    out = pipe.export()
+    out = pipe.export(formats=("fortress", "markdown", "html"))
     note = next((work / "out" / "vault").rglob("Gödel*.md")).read_text()
     check("kind/gift-idea" in note and "[[Gift Idea]]" in note, "manual tags in the Markdown note (tag + hub link)")
     check((work / "out" / "vault" / "Index" / "By kind" / "Books.md").exists(), "hub notes in the vault")
@@ -340,6 +340,14 @@ def main() -> int:
             )
             md = fortress.http.get(f"/api/block-documents/{docs[0][1]['doc']}/markdown").text
             check("source: https://x.com/" in md and "View on X" in md, "note has its source URL and the post")
+            info = fortress.http.get(f"/api/block-documents/{docs[0][1]['doc']}/info").json()
+            if info.get("source") == "onenote_import":
+                print("     (this Fortress predates notes packages: notes are labelled OneNote)")
+            else:
+                check(
+                    (info.get("source"), info.get("source_app")) == ("package_import", "twitter-bookmarks"),
+                    "notes are labelled 'Imported from twitter-bookmarks', not OneNote",
+                )
 
             res = fortress.import_zip(first_zip)
             check(res["notebooks"][0]["pages_unchanged"] == total, "re-import of the same export changes nothing")

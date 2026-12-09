@@ -142,7 +142,7 @@ def canonicalize(llm: LLM | None, raw_counts: Counter, known: dict[str, str], pr
             lines = [f"{noun} in use: " + (", ".join(existing) or "(none yet)"), "", "New raw labels (count):"]
             lines += [f"- {r} ({n})" for r, n in chunk]
             try:
-                data = llm.json(system, "\n".join(lines), _CANON_SCHEMA, "label_mapping", max_tokens=6000)
+                data = llm.json(system, "\n".join(lines), _CANON_SCHEMA, "label_mapping", max_tokens=32000)
             except LLMError as exc:
                 print(f"  topic tidy-up failed ({exc}); keeping raw topics")
                 break

@@ -107,7 +107,37 @@ uv run tbm unbookmark [--yes]
 ```
 
 Settings are in [`.env.example`](.env.example): the LLM (`anthropic/claude-haiku-5.5` by
-default; `typesafe/jev-router` lets OpenRouter pick per request), folder size, paths.
+default; see [Model](#model); `typesafe/jev-router` lets OpenRouter pick per request), folder size, paths.
+
+### Model
+
+Uses `anthropic/claude-haiku-5.5` via OpenRouter. To use Meta's muse-ember, set
+`LLM_MODEL=meta/muse-ember-1.1:free`: `meta/` models are sent to Meta's endpoint first
+(`provider.order: ["meta"]`, fallbacks allowed), and `:free` models default to
+`LLM_CONCURRENCY=2` and wait at least 60 s (or `Retry-After`) after HTTP 429. The
+`max_tokens` budgets are sized for muse-ember's reasoning (digest 8000, folders
+24000/16000, topic tidy-up 32000; caps only, Haiku uses far less).
+
+Eval 2026-12-09 with the repo's prompts and schemas on `tests/fixtures/bookmarks.json`
+(enriched). Reasoning effort: the app sends none, so each model's default.
+
+| Use case | n | muse-ember-1.1:free | claude-haiku-5.5 |
+|---|---|---|---|
+| digest (schema-valid, kinds/places/creator right, picture described) | 10 | 10/10; 5.4 s median; 2,650 out tok median | 9/10; 2.3 s median; 165 out tok median |
+| organize (all 47 filed, no Unsorted, valid JSON) | 1 run | pass; 154 s; ~12k out tok median per call | pass; 34 s; 1,880 out tok median per call |
+
+Digest: muse-ember is better. Haiku's miss was a vague summary of a picture, and it also
+broke prompt rules muse-ember kept (key points over 12 words, a creator on plain posts,
+extra kinds). Organize: one run per model, at the older, smaller token budgets. muse-ember's
+folders glued unrelated topics together ("Cooking, Restaurants and Fitness") in both the
+eval and the review runs, a quality loss; in review the topic tidy-up still ran out of
+tokens at 16000 in 2 of 3 muse runs, hence 32000. Haiku stays the default for folder quality
+and speed.
+
+muse-ember-1.1:free is free only until Dec 15 2026 and limited to 20 requests/min and
+1000/day: 500 bookmarks take 25+ minutes, and more than ~1000 need runs on several days
+(failed digests are retried next run). Haiku 5.5 costs $0.10/$0.50 per M input/output
+tokens (this eval: $0.0047 digest + $0.0052 organize).
 
 ## Tests
 

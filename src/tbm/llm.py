@@ -1,9 +1,12 @@
 """OpenRouter calls (the digest per bookmark here; folder grouping in grouping.py).
 
 Default model: anthropic/claude-haiku-5.5 (LLM_MODEL overrides, e.g.
-typesafe/jev-router to let OpenRouter's router pick per request). Replies are
+meta/muse-ember-1.1:free, or typesafe/jev-router to let OpenRouter's router pick
+per request). Replies are
 schema-constrained JSON (``response_format: json_schema``); pictures attached to
 the posts are sent along, so screenshot-only tweets get a real summary.
+max_tokens budgets leave room for hidden reasoning (muse-ember spends 1-15k
+reasoning tokens before it answers; a cut-off reply is retried with double).
 """
 
 from __future__ import annotations
@@ -64,7 +67,7 @@ class LLM:
             raise LLMError("OPENROUTER_API_KEY is not set (see .env.example)")
         self.model = model
         self.http = httpx.Client(
-            timeout=httpx.Timeout(120.0, connect=15.0),
+            timeout=httpx.Timeout(240.0, connect=15.0),
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "X-Title": "twitter-bookmarks",
@@ -74,7 +77,7 @@ class LLM:
     def close(self) -> None:
         self.http.close()
 
-    def json(self, system: str, content: list[dict] | str, schema: dict, name: str, max_tokens: int = 1500) -> dict:
+    def json(self, system: str, content: list[dict] | str, schema: dict, name: str, max_tokens: int = 8000) -> dict:
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
@@ -82,10 +85,16 @@ class LLM:
             "max_tokens": max_tokens,
             "temperature": 0.2,
         }
+        if self.model.startswith("meta/"):  # Meta's own endpoint first (faster); others if it is down
+            body["provider"] = {"order": ["meta"], "allow_fallbacks": True}
         last: Exception | None = None
         for attempt in range(5):
+            wait = min(30.0, 2**attempt + random.random())
             try:
                 r = self.http.post(API, json=body)
+                if r.status_code == 429 and self.model.endswith(":free"):
+                    # Free models: 20 requests/min. Wait out the window (or as told).
+                    wait = max(60.0, _retry_after(r.headers.get("retry-after")))
                 if r.status_code in (408, 409, 429) or r.status_code >= 500:
                     raise LLMError(f"HTTP {r.status_code}: {r.text[:300]}")
                 if r.status_code >= 400:  # bad request, auth, unknown model: retrying won't help
@@ -109,8 +118,15 @@ class LLM:
                 raise
             except (httpx.HTTPError, LLMError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
                 last = exc
-                time.sleep(min(30.0, 2**attempt + random.random()))
+                time.sleep(wait)
         raise LLMError(f"{self.model}: {last}")
+
+
+def _retry_after(value: str | None) -> float:
+    try:
+        return float(value or 0)
+    except ValueError:  # an HTTP date: fall back to the minimum wait
+        return 0.0
 
 
 def _strip_fences(text: str) -> str:

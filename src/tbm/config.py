@@ -35,12 +35,14 @@ class Settings:
     def load(cls) -> Settings:
         load_dotenv()
         fixture = os.environ.get("TBM_FIXTURE", "").strip()
+        llm_model = os.environ.get("LLM_MODEL", "").strip() or DEFAULT_LLM
         return cls(
             cache_dir=Path(os.environ.get("TBM_CACHE_DIR", ".cache")),
             out_dir=Path(os.environ.get("TBM_OUT_DIR", "out")),
             openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", "").strip(),
-            llm_model=os.environ.get("LLM_MODEL", "").strip() or DEFAULT_LLM,
-            llm_concurrency=_int("LLM_CONCURRENCY", 8),
+            llm_model=llm_model,
+            # Free models allow 20 requests/min: stay well under it.
+            llm_concurrency=_int("LLM_CONCURRENCY", 2 if llm_model.endswith(":free") else 8),
             fetch_concurrency=_int("FETCH_CONCURRENCY", 8),
             max_bookmarks=_int("MAX_BOOKMARKS", 0),
             threads=(os.environ.get("THREADS", "").strip().lower() or "likely")

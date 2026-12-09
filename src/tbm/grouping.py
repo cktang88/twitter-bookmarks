@@ -143,7 +143,7 @@ def propose(llm: LLM, bms: list[Bookmark], context: str = "") -> list[dict]:
         "",
         *(_line(i, b) for i, b in enumerate(sample)),
     ]
-    data = llm.json(_PROPOSE_SYSTEM, "\n".join(lines), _PROPOSE_SCHEMA, "folder_plan", max_tokens=12000)
+    data = llm.json(_PROPOSE_SYSTEM, "\n".join(lines), _PROPOSE_SCHEMA, "folder_plan", max_tokens=24000)
     folders = []
     seen: set[str] = set()
     for f in data.get("folders") or []:
@@ -208,7 +208,7 @@ def file_into(
             lines.append(_line(i, b) + (f"  (author usually in: {hint})" if hint else ""))
         lines.append("\nAnswer with folder numbers without the F (F3 -> 3).")
         try:
-            data = llm.json(_FILE_SYSTEM, "\n".join(lines), _FILE_SCHEMA, "folder_assignments", max_tokens=8000)
+            data = llm.json(_FILE_SYSTEM, "\n".join(lines), _FILE_SCHEMA, "folder_assignments", max_tokens=16000)
         except LLMError as exc:
             print(f"  filing a batch failed: {exc}")
             return
